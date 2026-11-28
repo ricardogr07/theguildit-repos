@@ -5,6 +5,8 @@
 !README.md
 !docker/
 !docker/requirements-cpu.txt
+!docker/bundle_model.py
+!docker/APACHE-2.0.txt
 !src/
 !src/mcp_vault_search/
 !src/mcp_vault_search/*.py

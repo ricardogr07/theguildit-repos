@@ -1,0 +1,5 @@
+# Build mcp-vault-search:ready, then replace the host notes path below.
+[mcp_servers.vault_docker_demo]
+command = "docker"
+args = ["run", "--rm", "-i", "--network", "none", "--mount", "type=bind,src=C:/RUTA/NOTAS,dst=/vault,readonly", "mcp-vault-search:ready"]
+tool_timeout_sec = 300
