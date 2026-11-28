@@ -17,7 +17,8 @@ TORCH_SHA256 = "5e38154c8896d426a5df58bf2276b603e82184dfae4f54d77dbb212f36e34f37
 
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
-    lock_bytes = (root / "uv.lock").read_bytes()
+    # Use the Git text representation regardless of checkout line endings.
+    lock_bytes = (root / "uv.lock").read_text(encoding="utf-8").encode("utf-8")
     lock = tomllib.loads(lock_bytes.decode("utf-8"))
     torch_versions = {p["version"] for p in lock["package"] if p["name"] == "torch"}
     if torch_versions != {"2.14.1"}:
@@ -32,7 +33,7 @@ def main() -> None:
     ]
     for package in excluded:
         command.extend(["--no-emit-package", package])
-    exported = subprocess.check_output(command, cwd=root).decode("utf-8")
+    exported = subprocess.check_output(command, cwd=root).decode("utf-8").replace("\r\n", "\n")
     header = (
         "# Linux amd64 / CPython 3.11. Regenerate with scripts/export_cpu_requirements.py.\n"
         f"# Source uv.lock SHA-256: {hashlib.sha256(lock_bytes).hexdigest()}\n"
@@ -43,7 +44,7 @@ def main() -> None:
     output.write_text(
         header + exported.rstrip() + "\n"
         + f"torch @ {TORCH_WHEEL} --hash=sha256:{TORCH_SHA256}\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     print(output)
 

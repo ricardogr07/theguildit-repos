@@ -13,7 +13,8 @@ COPY uv.lock ./
 RUN python - <<'PY'
 import hashlib
 from pathlib import Path
-lock_hash = hashlib.sha256(Path("uv.lock").read_bytes()).hexdigest()
+lock_bytes = Path("uv.lock").read_text(encoding="utf-8").encode("utf-8")
+lock_hash = hashlib.sha256(lock_bytes).hexdigest()
 requirements = Path("docker/requirements-cpu.txt").read_text()
 if f"# Source uv.lock SHA-256: {lock_hash}\n" not in requirements:
     raise ValueError("Regenerate docker/requirements-cpu.txt for this uv.lock")
