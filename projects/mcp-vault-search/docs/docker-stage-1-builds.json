@@ -1,0 +1,53 @@
+{
+  "build_runs": {
+    "cached": {
+      "elapsed_seconds": 1.9619743,
+      "exit_code": 0,
+      "finished_utc": "2026-11-28T17:09:24.0859097Z",
+      "started_utc": "2026-11-28T17:09:22.1263552Z"
+    },
+    "final": {
+      "elapsed_seconds": 397.5731308,
+      "exit_code": 0,
+      "finished_utc": "2026-11-28T17:07:59.8020172Z",
+      "started_utc": "2026-11-28T17:01:22.2330422Z"
+    },
+    "first": {
+      "elapsed_seconds": 687.8167215,
+      "exit_code": 0,
+      "finished_utc": "2026-11-28T17:01:17.5014457Z",
+      "started_utc": "2026-11-28T16:49:49.6878421Z"
+    }
+  },
+  "cached_dependency_sync_steps": 2,
+  "cached_runtime_copy": true,
+  "context_files": [
+    "README.md",
+    "pyproject.toml",
+    "uv.lock",
+    "src/mcp_vault_search/__init__.py",
+    "src/mcp_vault_search/semantic.py",
+    "src/mcp_vault_search/server.py",
+    "src/mcp_vault_search/vault.py"
+  ],
+  "initial_trial_note": "Initial downloads; before canonical line endings and README adjustment.",
+  "platform": "linux/amd64",
+  "runtime_layer_digests": [
+    "sha256:9eb9a78eeb101ab215acf43ffb2a709d5fca9ca2a22178564c7ee5cc30774c60",
+    "sha256:f3098f2e4408e57b4f0787f1e18511cd06ddecfad252a0f51f478088fe0052df",
+    "sha256:da331f07f3e9fb1214ced70513485eefe47e1d0a647b4af8fa5afb176b40b2a7",
+    "sha256:f108605b29eebcf199a536318658e173a8b1eb01172bdef33740acc5e50ee9ef",
+    "sha256:dd59e515443e05ff2e9bc6c057a65fcd700755e1afec34e1d6a2df229861677c",
+    "sha256:359705a7e416b815092848acb4a9362eb29ff5f4f7acacea6c8ebde5a8d54e0b",
+    "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+  ],
+  "source_checkpoint": "eb62f5d69b42a069bb4fde4c32fe918ac37a28ca",
+  "unit_tests": {
+    "network": "none",
+    "passed": 33,
+    "run": 34,
+    "semantic_process_model": "simulated",
+    "skip_reason": "Windows-only junction test",
+    "skipped": 1
+  }
+}

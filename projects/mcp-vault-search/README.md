@@ -6,7 +6,7 @@ Proyecto compañero de una serie de tutoriales en español para The Guild IT.
 
 ## Estado
 
-La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y está en validación para el tutorial. El notebook y el checkpoint público de esa parte siguen pendientes. El Dockerfile es preliminar.
+La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [etapa 1 de Docker](docs/docker-stage-1.md) prepara la imagen con sus dependencias semánticas y un verificador reproducible.
 
 ## Requisitos
 
