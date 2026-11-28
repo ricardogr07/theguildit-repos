@@ -34,9 +34,11 @@ docker run --rm --network none --workdir /tmp --mount "type=bind,src=$testsPath,
 
 La construcción final con las fuentes normalizadas a los bytes del commit tardó 397.57 segundos con las descargas ya disponibles. La repetición del mismo contexto tardó 1.96 segundos y mostró las dos operaciones `uv sync` como `CACHED`. El ensayo inicial con descargas tardó 687.82 segundos. Ese ensayo tenía la conversión de finales de línea de Windows y precedió al ajuste del README. Su tiempo se conserva como observación del costo inicial, y la imagen final se valida por separado.
 
+También se repitió la construcción desde el worktree limpio del commit `0b4d1561056a289db65d64bc02d6ffe1f8f8be3a`, bajo la etiqueta local `mcp-vault-search:stage-1-clean`. Tardó 0.98 segundos y las capas del sistema de archivos coincidieron con las de la imagen validada `mcp-vault-search:parte-3`.
+
 El lockfile incluye bibliotecas CUDA en Linux aunque el servidor haga inferencia en CPU. La revisión registra su costo en tamaño y descarga antes de decidir si conviene preparar una variante CPU en otra entrega.
 
-La reutilización de capas se comprueba con una segunda construcción del mismo contexto. Los tiempos son observaciones de esta máquina y dependen de caché y red. La fijación de entradas facilita repetir el entorno. No se establece identidad binaria de dos imágenes mediante este recorrido.
+La reutilización de capas se comprueba con una segunda construcción del mismo contexto. Los tiempos son observaciones de esta máquina y dependen de caché y red. La fijación de entradas facilita repetir el entorno. Este recorrido compara versiones, código instalado y capas del sistema de archivos entre construcciones.
 
 La próxima etapa valida montajes, descarga del modelo, persistencia de sus pesos y llamadas MCP reales. El JSON de esta etapa verifica la imagen y sus importaciones sin cargar pesos.
 
