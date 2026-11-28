@@ -1,0 +1,26 @@
+{
+  "checked_at_utc": "2026-11-28T22:35:39.084113+00:00",
+  "server_checkpoint": "3e50b1176ee5cfe2aad14a6886385aaeeaeb2ab3",
+  "image_id": "sha256:312b76b27be24d18a7c1bb6a14f1722f1e1eb045ec5beb4e1a146095247a107f",
+  "container_platform": "linux/amd64",
+  "inference_device": "cpu",
+  "kernel_platform": "Windows-10-10.0.19045-SP0",
+  "kernel_python": "3.11.14",
+  "docker_server": "29.5.3",
+  "docker_mcp_workflow_passed": true,
+  "external_model_cache": false,
+  "baseline_relevance_passed_queries": 2,
+  "baseline_relevance_total_queries": 4,
+  "relevance_evaluation_rerun": false,
+  "validation_kind": "headless execution of every code cell on local Windows host; not Colab or T4",
+  "executed_code_cells": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12
+  ],
+  "elapsed_seconds": 109.02,
+  "validated_at_utc": "2026-11-28T22:35:39.096919+00:00"
+}
