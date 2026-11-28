@@ -8,13 +8,13 @@ Desde `projects/mcp-vault-search`, con uv 0.10.4 y Docker en modo Linux.
 
 ```powershell
 python scripts/export_cpu_requirements.py
-docker build --pull --platform linux/amd64 --file Dockerfile.cpu --tag mcp-vault-search:parte-3-cpu .
+docker build --pull --platform linux/amd64 --target runtime --tag mcp-vault-search:parte-3-cpu .
 python scripts/verify_docker_image.py --cpu --image mcp-vault-search:parte-3-cpu --output docker-cpu-local.json
 ```
 
 El exportador usa `uv export --locked`, conserva los hashes de los paquetes y sustituye el artefacto de PyTorch por una URL CPU con SHA-256 fijado. Omite las distribuciones CUDA y Triton del perfil Docker. `uv.lock`, `pyproject.toml` y los módulos del servidor conservan el contenido de la etapa 1.
 
-`Dockerfile.cpu` comprueba que el perfil generado corresponde a la huella del lockfile. La instalación utiliza `uv pip sync --require-hashes` y el build ejecuta `uv pip check` después de instalar el paquete de aplicación. Actualizar el lockfile requiere regenerar el perfil. Actualizar la versión pública de PyTorch requiere revisar también el wheel CPU y su hash en el exportador.
+El Dockerfile comprueba que el perfil generado corresponde a la huella del lockfile. La instalación utiliza `uv pip sync --require-hashes` y el build ejecuta `uv pip check` después de instalar el paquete de aplicación. Actualizar el lockfile requiere regenerar el perfil. Actualizar la versión pública de PyTorch requiere revisar también el wheel CPU y su hash en el exportador.
 
 El verificador exige `torch 2.14.1+cpu`, ausencia de soporte CUDA en esa compilación y ausencia de paquetes CUDA y Triton. Comprueba las versiones restantes frente al lockfile, además de las importaciones, el tensor CPU, las huellas de código y los permisos que se validaron en la etapa 1.
 
