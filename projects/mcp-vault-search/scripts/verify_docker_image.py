@@ -1,4 +1,4 @@
-"""Check the stage-1 image without downloading or loading model weights."""
+"""Inspect runtime packages, permissions and optional bundled model files."""
 
 from __future__ import annotations
 
@@ -26,9 +26,25 @@ from mcp_vault_search import semantic, server, vault
 
 assert os.getuid() == 10001 and os.getgid() == 10001
 cache = Path(os.environ["HF_HOME"])
-with tempfile.TemporaryFile(dir=cache) as handle:
-    handle.write(b"cache permission check")
-assert not any(path.is_file() for path in cache.rglob("*")), "The image must not contain downloaded model weights"
+manifest_path = cache / "model-manifest.json"
+bundled_model = None
+if manifest_path.is_file():
+    bundled_model = json.loads(manifest_path.read_text())
+    assert bundled_model["model_name"] == semantic.MODEL_NAME
+    assert bundled_model["revision"] == semantic.MODEL_REVISION
+    snapshot = cache / "hub" / ("models--" + semantic.MODEL_NAME.replace("/", "--")) / "snapshots" / semantic.MODEL_REVISION
+    for name, expected in bundled_model["files_sha256"].items():
+        with (snapshot / name).open("rb") as stream:
+            assert hashlib.file_digest(stream, "sha256").hexdigest() == expected, name
+    assert bundled_model["files_sha256"]["model.safetensors"] == "eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b"
+    assert not os.access(cache, os.W_OK)
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
+    assert os.environ["VAULT_SEMANTIC"] == "1"
+    assert (cache / "APACHE-2.0.txt").is_file()
+else:
+    with tempfile.TemporaryFile(dir=cache) as handle:
+        handle.write(b"cache permission check")
+    assert not any(path.is_file() for path in cache.rglob("*")), "Unexpected cached model files"
 assert not os.access("/app/.venv", os.W_OK), "The runtime user can modify installed code"
 assert sorted(path.name for path in Path("/app").iterdir()) == [".venv"]
 assert shutil.which("uv") is None, "Build tooling leaked into the runtime"
@@ -45,7 +61,8 @@ print(json.dumps({
     "uid": os.getuid(),
     "gid": os.getgid(),
     "cache": str(cache),
-    "cache_writable_and_empty": True,
+    "cache_writable_and_empty": bundled_model is None,
+    "bundled_model": bundled_model,
     "torch_cuda_build": torch.version.cuda,
     "cpu_tensor_check": True,
     "packages": packages,
@@ -60,6 +77,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="mcp-vault-search:parte-3")
     parser.add_argument("--cpu", action="store_true", help="Validate the CPU-only Docker profile")
+    parser.add_argument("--bundled-model", action="store_true", help="Require the pinned model inside the image")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -78,6 +96,7 @@ def main() -> None:
     if completed.returncode:
         raise RuntimeError(f"Container verification failed:\n{completed.stderr}")
     runtime = json.loads(completed.stdout)
+    assert (runtime["bundled_model"] is not None) == args.bundled_model
     assert runtime["python"] == "3.11.14", runtime["python"]
     lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
     locked = {(package["name"], package["version"]) for package in lock["package"]}

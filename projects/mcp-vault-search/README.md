@@ -6,7 +6,7 @@ Proyecto compañero de una serie de tutoriales en español para The Guild IT.
 
 ## Estado
 
-La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [etapa 1 de Docker](docs/docker-stage-1.md) prepara la imagen con sus dependencias semánticas y un verificador reproducible.
+La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [imagen Docker lista para usar](docs/docker-ready.md) incluye las dependencias CPU y los pesos del modelo. Para ejecutar el servidor, montar la carpeta de notas en `/vault`.
 
 ## Requisitos
 
