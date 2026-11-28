@@ -1,5 +1,7 @@
 # Docker · Etapa 1
 
+La [variante CPU](docker-cpu.md) compara una instalación optimizada con la imagen inicial descrita en este documento.
+
 Esta entrega prepara la imagen local del servidor con el extra semántico. Parte del checkpoint `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`, conserva el código de las herramientas y usa el mismo `uv.lock`.
 
 ## Construcción
