@@ -6,6 +6,13 @@
       "finished_utc": "2026-11-28T17:09:24.0859097Z",
       "started_utc": "2026-11-28T17:09:22.1263552Z"
     },
+    "clean": {
+      "elapsed_seconds": 0.9763308,
+      "exit_code": 0,
+      "finished_utc": "2026-11-28T17:11:54.8617270Z",
+      "revision": "0b4d1561056a289db65d64bc02d6ffe1f8f8be3a",
+      "started_utc": "2026-11-28T17:11:53.8889938Z"
+    },
     "final": {
       "elapsed_seconds": 397.5731308,
       "exit_code": 0,
@@ -21,6 +28,7 @@
   },
   "cached_dependency_sync_steps": 2,
   "cached_runtime_copy": true,
+  "clean_build_runtime_layers_match_validated_image": true,
   "context_files": [
     "README.md",
     "pyproject.toml",
