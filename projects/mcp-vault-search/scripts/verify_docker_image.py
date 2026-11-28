@@ -59,6 +59,7 @@ print(json.dumps({
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default="mcp-vault-search:parte-3")
+    parser.add_argument("--cpu", action="store_true", help="Validate the CPU-only Docker profile")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -82,7 +83,19 @@ def main() -> None:
     locked = {(package["name"], package["version"]) for package in lock["package"]}
     for name, version in runtime["packages"].items():
         normalized = name.lower().replace("_", "-").replace(".", "-")
+        if args.cpu and normalized == "torch":
+            assert version == "2.14.1+cpu", version
+            continue
         assert (normalized, version) in locked, (name, version)
+    if args.cpu:
+        assert runtime["torch_cuda_build"] is None
+        assert not any(
+            name.startswith(("cuda-", "nvidia-")) or name == "triton"
+            for name in runtime["packages"]
+        )
+        runtime["cpu_requirements_sha256"] = hashlib.sha256(
+            (root / "docker" / "requirements-cpu.txt").read_bytes()
+        ).hexdigest()
     for name in ("mcp", "sentence-transformers", "transformers", "torch", "mcp-vault-search"):
         assert name in runtime["packages"], name
     for name, digest in runtime["source_sha256"].items():

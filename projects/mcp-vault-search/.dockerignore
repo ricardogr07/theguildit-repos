@@ -1,8 +1,10 @@
-# Only the project manifest, lockfile, README and Python package enter the build.
+# Allow the manifests, CPU profile, README and Python package into the build.
 **
 !pyproject.toml
 !uv.lock
 !README.md
+!docker/
+!docker/requirements-cpu.txt
 !src/
 !src/mcp_vault_search/
 !src/mcp_vault_search/*.py
