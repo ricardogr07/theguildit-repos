@@ -1,0 +1,137 @@
+{
+  "baseline_image": {
+    "architecture": "amd64",
+    "id": "sha256:0360fa47ab040ce51427a1b9e7cdef9276d99ab81aeb70534c2d7fc056067e37",
+    "os": "linux",
+    "size_bytes": 3163741370,
+    "tag": "mcp-vault-search:parte-3"
+  },
+  "build": {
+    "elapsed_seconds": 79.3836765,
+    "exit_code": 0
+  },
+  "cpu_image": {
+    "architecture": "amd64",
+    "id": "sha256:5f312723d00c6ca88812889d48df74d893d686973ee90fd6b5c80536e40d60b7",
+    "os": "linux",
+    "size_bytes": 344555699,
+    "tag": "mcp-vault-search:parte-3-cpu"
+  },
+  "evaluation": {
+    "complete_note_rankings_match_reference": true,
+    "historical_hash_differences": [
+      {
+        "explained_by_line_endings": true,
+        "path": "src/mcp_vault_search/server.py",
+        "section": "code_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "evaluate_semantic.py",
+        "section": "code_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "bitacora-de-incidente.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "busqueda-semantica.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "busqueda.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "contenedores.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "datos-y-privacidad.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "embeddings.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "fragmentos.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "herramientas-mcp.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "indice-local.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "mcp.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "rutas-seguras.md",
+        "section": "corpus_sha256"
+      },
+      {
+        "explained_by_line_endings": true,
+        "path": "transporte-stdio.md",
+        "section": "corpus_sha256"
+      }
+    ],
+    "max_chunk_tokens": 121,
+    "model_token_limit": 128,
+    "model_weights_sha256": "eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b",
+    "network": "none",
+    "passes": 2,
+    "queries": 4,
+    "report": "evaluate-semantic-cpu.json"
+  },
+  "model_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "original_lockfile_unchanged": true,
+  "other_package_versions_unchanged": true,
+  "reduction_percent": 89.11,
+  "removed_distributions": [
+    "cuda-bindings",
+    "cuda-pathfinder",
+    "cuda-toolkit",
+    "nvidia-cublas",
+    "nvidia-cuda-cupti",
+    "nvidia-cuda-nvrtc",
+    "nvidia-cuda-runtime",
+    "nvidia-cudnn-cu13",
+    "nvidia-cufft",
+    "nvidia-cufile",
+    "nvidia-curand",
+    "nvidia-cusolver",
+    "nvidia-cusparse",
+    "nvidia-cusparselt-cu13",
+    "nvidia-nccl-cu13",
+    "nvidia-nvjitlink",
+    "nvidia-nvshmem-cu13",
+    "nvidia-nvtx",
+    "triton"
+  ],
+  "saved_bytes": 2819185671,
+  "size_metric": "Docker image inspect Size",
+  "source_hashes_unchanged": true,
+  "torch_cpu_variant": "2.14.1+cpu",
+  "unit_tests": {
+    "passed": 33,
+    "run": 34,
+    "skip_reason": "Windows-only junction test",
+    "skipped": 1
+  }
+}

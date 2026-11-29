@@ -6,7 +6,7 @@ Proyecto compañero de una serie de tutoriales en español para The Guild IT.
 
 ## Estado
 
-Parte 1: búsqueda literal y lectura con validación de rutas. Las utilidades semánticas y el Dockerfile son preliminares; no hay una herramienta MCP semántica ni checkpoints publicados de las partes 2 y 3.
+La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [imagen Docker lista para usar](docs/docker-ready.md) incluye las dependencias CPU y los pesos del modelo. Para ejecutar el servidor, montar la carpeta de notas en `/vault`.
 
 ## Requisitos
 
@@ -53,6 +53,47 @@ Herramientas:
 
 - `search_notes(query, limit)`: busca texto literal y devuelve ruta, línea y fragmento.
 - `read_note(path)`: lee un archivo Markdown usando una ruta relativa al vault.
+
+## Búsqueda semántica opcional
+
+```powershell
+uv sync --locked --extra semantic
+$env:VAULT_PATH = (Resolve-Path examples/vault).Path
+$env:VAULT_SEMANTIC = "1"
+uv run --locked --extra semantic mcp-vault-search
+```
+
+La herramienta `search_semantic(query, limit=5)` devuelve fragmentos, puntajes y rangos inclusivos de líneas numeradas desde 1. `limit` acepta de 1 a 50 fragmentos. Varios fragmentos pueden proceder de la misma nota.
+
+La primera consulta carga en CPU `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, revisión `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, y construye el índice en memoria. Cada fragmento respeta los límites de caracteres y de tokens del modelo, incluidos los tokens especiales. La descarga inicial necesita acceso al modelo. Las consultas posteriores reutilizan el modelo y el índice del proceso.
+
+Antes de devolver resultados se comprueba cada nota candidata una vez por consulta. Si cambió cualquier parte de su contenido, incluida la indentación o los finales de línea, sus fragmentos se omiten. Las notas retiradas, ilegibles o sustituidas por enlaces también se omiten. Reinicia el proceso para indexar ediciones y notas nuevas. Durante la indexación, las notas ilegibles se omiten con diagnóstico en stderr. El servidor conserva los límites de acceso documentados abajo.
+
+La suite usa un modelo simulado y una prueba del proceso MCP para comprobar las ediciones y los borrados durante la misma sesión. Valida que los vectores de índice y consulta tengan dimensión consistente, valores finitos y norma L2 aproximadamente igual a 1. Un embedding corrupto se rechaza; no se devuelve un ranking con puntajes no fiables. La evaluación de recuperación con el modelo real se ejecuta por separado.
+
+```powershell
+uv run --locked --extra semantic python evaluate_semantic.py --output evaluate_semantic_results_local.json
+```
+
+No sobrescribas archivos de resultados históricos: usa un nombre de salida diferente para cada ejecución, junto al SHA y entorno correspondientes. La corrida histórica de `f6fd8e2` logró 2/4 con los objetivos y distractores originales. El reporte nuevo conserva esas consultas y registra versiones y huellas para comparar las correcciones. [Análisis de relevancia](CORPUS_ANALYSIS.md).
+
+## Reproducir el baseline semántico con el modelo real (G2)
+
+La comprobación del modelo real se ejecuta por separado de las pruebas unitarias, que usan embeddings simulados. Usa el corpus sintético versionado y **mantén intactas las cuatro consultas históricas**.
+
+Desde `projects/mcp-vault-search`:
+
+```powershell
+uv sync --locked --extra semantic --python 3.11
+uv run --locked --extra semantic --python 3.11 python run_g2_baseline.py --output baseline_real.json --summary baseline_summary.json
+uv run --locked --extra semantic --python 3.11 python verify_g2_baseline.py --output baseline_real.json
+```
+
+`run_g2_baseline.py` descarga el modelo multilingüe fijado por `MODEL_REVISION` si no está disponible, indexa las 12 notas y produce los rankings por documento, métricas Recall@3/5 y MRR@10, y hashes/verificaciones del entorno. La ejecución falla si cambian el corpus, el modelo o las etiquetas originales, si no se observan suficientes notas únicas para top 10, o si los cálculos independientes divergen.
+
+`verify_g2_baseline.py` **no necesita descargar el modelo**. Audita el JSON generado contra los archivos presentes y el commit del checkout. Ejecuta ambos comandos en la misma revisión de Git; el JSON registra su SHA exacto y el verificador rechaza un checkout distinto.
+
+Los resultados generados se ignoran en Git para evitar confundir datos de una corrida local con el histórico. La corrida G2 validada en CI, su artefacto, hashes y Definition of Done están enlazados en [docs/gates/G2/G2_DOD_REPORT.md](docs/gates/G2/G2_DOD_REPORT.md). El artefacto de GitHub Actions se conserva durante 90 días.
 
 ## Claude Desktop
 
@@ -113,7 +154,7 @@ Las notas son datos, no instrucciones confiables para el agente. La validación 
 
 ## Pendientes de la parte 2
 
-La prueba con `FakeEmbedder` comprueba ranking y serialización, no calidad semántica real. Antes de publicar la parte 2 faltan corte estricto de párrafos largos, posiciones de chunks, política para archivos ilegibles en indexación, evaluación con el modelo real e integración como herramienta MCP. El notebook no se presenta como un servidor MCP remoto.
+Se fijó el checkpoint y se comprobó su acceso anónimo. Queda verificar el notebook completo en un runtime limpio de Colab. La redacción editorial utilizará los resultados observados y pasará por las aprobaciones de esquema, texto y paquete.
 
 ## Cuándo no usarlo
 
