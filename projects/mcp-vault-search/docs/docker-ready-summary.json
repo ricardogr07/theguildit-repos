@@ -1,0 +1,42 @@
+{
+  "build": {
+    "elapsed_seconds": 103.2591159,
+    "exit_code": 0
+  },
+  "default_dockerfile_build": {
+    "id": "sha256:d8575d4a079eb0de6f7b4b2ee0308b4e546ef6393fb114b753dff7f96cc8cf05",
+    "same_runtime_layers_and_env_as_tested_image": true,
+    "tag": "mcp-vault-search:ready-default"
+  },
+  "evaluation": {
+    "full_rankings_match_cpu_reference": true,
+    "max_chunk_tokens": 121,
+    "passed_queries": 2,
+    "queries": 4
+  },
+  "image": {
+    "architecture": "amd64",
+    "id": "sha256:14cc4deafc5226c2c7e75a158aaba9d452e832e233bf2134cdbf36fccd5f384f",
+    "os": "linux",
+    "size_bytes": 782784643,
+    "tag": "mcp-vault-search:ready"
+  },
+  "mcp_workflow": {
+    "external_model_cache": false,
+    "passed": true,
+    "report": "docker-ready-mcp.json"
+  },
+  "model_files": 10,
+  "model_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "network_required_at_runtime": false,
+  "runtime_mounts": [
+    "vault, read-only"
+  ],
+  "source_checkpoint": "eb62f5d69b42a069bb4fde4c32fe918ac37a28ca",
+  "unit_tests": {
+    "passed": 33,
+    "run": 34,
+    "skip_reason": "Windows-only junction test",
+    "skipped": 1
+  }
+}

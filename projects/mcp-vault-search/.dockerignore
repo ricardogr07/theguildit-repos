@@ -1,7 +1,12 @@
-.git
-.claude
-.venv
-__pycache__
-tests
-examples
-notebooks
+# Allow the manifests, CPU profile, README and Python package into the build.
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!docker/
+!docker/requirements-cpu.txt
+!docker/bundle_model.py
+!docker/APACHE-2.0.txt
+!src/
+!src/mcp_vault_search/
+!src/mcp_vault_search/*.py
