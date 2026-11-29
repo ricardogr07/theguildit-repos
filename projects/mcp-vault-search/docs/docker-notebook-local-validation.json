@@ -22,5 +22,16 @@
     12
   ],
   "elapsed_seconds": 109.02,
-  "validated_at_utc": "2026-11-28T22:35:39.096919+00:00"
+  "validated_at_utc": "2026-11-28T22:35:39.096919+00:00",
+  "download_fallback_validation": {
+    "checked_at_utc": "2026-11-29T00:17:18.094462+00:00",
+    "jupyter_path_independent": true,
+    "decoded_payload_matches_archive": true,
+    "zip_members": [
+      "summary.json",
+      "image.json",
+      "mcp.json"
+    ],
+    "colab_frontend_rerun": false
+  }
 }

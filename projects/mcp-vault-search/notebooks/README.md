@@ -29,3 +29,5 @@ El notebook conserva un enlace al baseline 2/4, pero no vuelve a ejecutar las cu
 ## Parte 2 · Experimento semántico
 
 El recorrido semántico de Colab de la parte 2 tiene su entrega en la rama `codex/mcp-vault-colab`. No debe confundirse con esta comprobación Docker: puede experimentar con el modelo sin requerir un daemon Docker.
+
+En Jupyter, la descarga del ZIP incluye sus bytes en un enlace de datos; no depende de que el servidor pueda servir la carpeta temporal. En Colab se conserva `files.download` cuando está disponible. La comprobación local del enlace verifica que su payload reconstruye el ZIP original.
