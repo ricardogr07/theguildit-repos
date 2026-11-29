@@ -69,13 +69,31 @@ La primera consulta carga en CPU `sentence-transformers/paraphrase-multilingual-
 
 Antes de devolver resultados se comprueba cada nota candidata una vez por consulta. Si cambió cualquier parte de su contenido, incluida la indentación o los finales de línea, sus fragmentos se omiten. Las notas retiradas, ilegibles o sustituidas por enlaces también se omiten. Reinicia el proceso para indexar ediciones y notas nuevas. Durante la indexación, las notas ilegibles se omiten con diagnóstico en stderr. El servidor conserva los límites de acceso documentados abajo.
 
-La suite usa un modelo simulado y una prueba del proceso MCP para comprobar las ediciones y los borrados durante la misma sesión. La evaluación de recuperación con el modelo real se ejecuta por separado.
+La suite usa un modelo simulado y una prueba del proceso MCP para comprobar las ediciones y los borrados durante la misma sesión. Valida que los vectores de índice y consulta tengan dimensión consistente, valores finitos y norma L2 aproximadamente igual a 1. Un embedding corrupto se rechaza; no se devuelve un ranking con puntajes no fiables. La evaluación de recuperación con el modelo real se ejecuta por separado.
 
 ```powershell
-uv run --locked --extra semantic python evaluate_semantic.py --output evaluate_semantic_results_checkpoint_fixes.json
+uv run --locked --extra semantic python evaluate_semantic.py --output evaluate_semantic_results_local.json
 ```
 
-La corrida histórica de `f6fd8e2` logró 2/4 con los objetivos y distractores originales. El reporte nuevo conserva esas consultas y registra versiones y huellas para comparar las correcciones. [Análisis de relevancia](CORPUS_ANALYSIS.md).
+No sobrescribas archivos de resultados históricos: usa un nombre de salida diferente para cada ejecución, junto al SHA y entorno correspondientes. La corrida histórica de `f6fd8e2` logró 2/4 con los objetivos y distractores originales. El reporte nuevo conserva esas consultas y registra versiones y huellas para comparar las correcciones. [Análisis de relevancia](CORPUS_ANALYSIS.md).
+
+## Reproducir el baseline semántico con el modelo real (G2)
+
+La comprobación del modelo real se ejecuta por separado de las pruebas unitarias, que usan embeddings simulados. Usa el corpus sintético versionado y **mantén intactas las cuatro consultas históricas**.
+
+Desde `projects/mcp-vault-search`:
+
+```powershell
+uv sync --locked --extra semantic --python 3.11
+uv run --locked --extra semantic --python 3.11 python run_g2_baseline.py --output baseline_real.json --summary baseline_summary.json
+uv run --locked --extra semantic --python 3.11 python verify_g2_baseline.py --output baseline_real.json
+```
+
+`run_g2_baseline.py` descarga el modelo multilingüe fijado por `MODEL_REVISION` si no está disponible, indexa las 12 notas y produce los rankings por documento, métricas Recall@3/5 y MRR@10, y hashes/verificaciones del entorno. La ejecución falla si cambian el corpus, el modelo o las etiquetas originales, si no se observan suficientes notas únicas para top 10, o si los cálculos independientes divergen.
+
+`verify_g2_baseline.py` **no necesita descargar el modelo**. Audita el JSON generado contra los archivos presentes y el commit del checkout. Ejecuta ambos comandos en la misma revisión de Git; el JSON registra su SHA exacto y el verificador rechaza un checkout distinto.
+
+Los resultados generados se ignoran en Git para evitar confundir datos de una corrida local con el histórico. La corrida G2 validada en CI, su artefacto, hashes y Definition of Done están enlazados en [docs/gates/G2/G2_DOD_REPORT.md](docs/gates/G2/G2_DOD_REPORT.md). El artefacto de GitHub Actions se conserva durante 90 días.
 
 ## Claude Desktop
 
@@ -136,7 +154,7 @@ Las notas son datos, no instrucciones confiables para el agente. La validación 
 
 ## Pendientes de la parte 2
 
-Después de revisar el checkpoint corregido con Ricardo, faltan fijar el commit para Colab, comprobar el acceso público y ejecutar el notebook completo en un entorno limpio. La redacción editorial utilizará los resultados observados y pasará por las aprobaciones de esquema, texto y paquete.
+Se fijó el checkpoint y se comprobó su acceso anónimo. Queda verificar el notebook completo en un runtime limpio de Colab. La redacción editorial utilizará los resultados observados y pasará por las aprobaciones de esquema, texto y paquete.
 
 ## Cuándo no usarlo
 
