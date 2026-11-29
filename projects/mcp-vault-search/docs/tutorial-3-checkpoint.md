@@ -26,6 +26,13 @@ El notebook Docker incluido conserva su experimento anterior fijado en
 automáticamente el código que descarga. Los comandos anteriores prueban el
 checkpoint integrado.
 
+La versión actual de [`notebooks/docker_checkpoint.ipynb`](../notebooks/docker_checkpoint.ipynb)
+ya descarga `618f86cf94a3f966e44b3105d50a858a1f0f657b`, el commit del tag.
+Su [ejecución integrada](docker-notebook-integrated-validation.json) se registra
+por separado y comprueba también la descarga del ZIP desde Jupyter. El tag
+`tutorial-3` permanece intacto; para abrir el notebook actualizado se usa su
+propio commit posterior.
+
 ## Alcance de la validación
 
 - Suite local: 118 pruebas aprobadas en Windows con Python 3.11.14.
