@@ -36,6 +36,12 @@ checkpoint integrado.
 - Las anotaciones nuevas de relevancia siguen propuestas. No se ejecuta el
   holdout ni se inventan aprobaciones independientes.
 
+La [evidencia local](tutorial-3-validation.json) registra la imagen de
+782.794.208 bytes, sus huellas y el recorrido MCP offline aprobado: búsqueda,
+lectura, rechazo de rutas externas, edición, borrado y reconstrucción al reiniciar.
+El SHA del candidato probado se conserva en el reporte; los cambios posteriores
+solo documentan esa evidencia. No se repitió la evaluación de recuperación.
+
 ## Relación con G6
 
 Este tag congela el tutorial Docker y no es `tutorial-2-stable`. La integración
