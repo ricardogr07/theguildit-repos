@@ -37,3 +37,9 @@ uv run --locked --extra semantic --python 3.11 python -m evaluation.run_expanded
 ```
 
 All outputs are descriptive measurements of this tiny synthetic corpus; no claims of broad retrieval accuracy or generalization are warranted.
+
+## Review corrections before stack integration (2026-11-28)
+
+The proposed labels include the operational answer in `herramientas-mcp.md` for D01/D02/H01 and the in-memory index/rebuild incident in `bitacora-de-incidente.md` for D04. Ricardo clarified D14 as quantity/content returned, not score interpretation; its proposed relevant set is `datos-y-privacidad.md`. The query text, splits, corpus and four historical labels remain unchanged.
+
+All 24 judgments remain `proposed` with no reviewer identity or approval date. These corrections address specific review findings; they do not constitute full independent annotation approval. No holdout evaluation was run, and release eligibility remains blocked. Reports created before this correction describe their original annotation snapshot and must not be relabeled as measurements of the revised proposals.
