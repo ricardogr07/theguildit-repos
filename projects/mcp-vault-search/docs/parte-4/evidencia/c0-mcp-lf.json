@@ -1,0 +1,48 @@
+{
+  "image_id": "sha256:59f607fc47ce01c21157f7f5133d30280179690b3b1e323573f8a55477e7a78c",
+  "network": "none",
+  "mounts": [
+    "disposable vault, read-only"
+  ],
+  "tools": [
+    "read_note",
+    "search_notes",
+    "search_semantic"
+  ],
+  "literal_matches": 0,
+  "literal_control_matches": 5,
+  "first_result": {
+    "path": "busqueda-semantica.md",
+    "text": "# Búsqueda semántica\n\nLa búsqueda semántica recupera notas que expresan una idea con palabras distintas, no solo coincidencias exactas. Un vector de números representa el significado del texto, y la similitud entre vectores mide qué tan parecidas son dos ideas.\n\nSi buscas \"¿cómo hallo algo que escribí con otra redacción?\", la búsqueda semántica puede encontrar notas sobre fragmentación o archivos aunque no contengan esas palabras exactas. El servidor calcula un puntaje de similitud coseno que pu",
+    "score": 0.461,
+    "line_start": 1,
+    "line_end": 5
+  },
+  "first_semantic_seconds": 13.88727069995366,
+  "subsequent_semantic_seconds": 0.051052500028163195,
+  "after_edit": [
+    "fragmentos.md",
+    "busqueda.md",
+    "fragmentos.md",
+    "datos-y-privacidad.md",
+    "embeddings.md"
+  ],
+  "removed_note": "fragmentos.md",
+  "after_delete": [
+    "busqueda.md",
+    "datos-y-privacidad.md",
+    "embeddings.md",
+    "herramientas-mcp.md",
+    "datos-y-privacidad.md"
+  ],
+  "after_restart": [
+    "busqueda-semantica.md",
+    "busqueda.md",
+    "datos-y-privacidad.md",
+    "embeddings.md",
+    "herramientas-mcp.md"
+  ],
+  "read_only_mount_verified": true,
+  "outside_path_rejected": true,
+  "model_cache_mounted": false
+}
