@@ -24,6 +24,20 @@ class VaultTest(TestCase):
         self.assertEqual(matches[0]["path"], "mcp.md")
         self.assertEqual(len(matches), 1)
 
+    def test_strict_discovery_aborts_on_an_unreadable_subdirectory(self):
+        denied = self.root / "denied"
+        denied.mkdir()
+        scan = os.scandir
+
+        def scan_without_access(path):
+            if Path(path) == denied:
+                raise PermissionError("denied")
+            return scan(path)
+
+        with patch("os.scandir", side_effect=scan_without_access):
+            with self.assertRaises(PermissionError):
+                list(markdown_files(self.root, strict=True))
+
     def test_read_note_rejects_path_traversal(self):
         with self.assertRaises(ValueError):
             read_note(vault_root(self.root), "../secret.md")
