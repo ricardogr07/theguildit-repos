@@ -8,6 +8,8 @@ Proyecto compañero de una serie de tutoriales en español para The Guild IT.
 
 La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [imagen Docker lista para usar](docs/docker-ready.md) incluye las dependencias CPU y los pesos del modelo. Para ejecutar el servidor, montar la carpeta de notas en `/vault`.
 
+La rama de la parte 4 incluye un [incremento local de persistencia con PostgreSQL](docs/parte-4-persistencia.md), con las pruebas ejecutadas y la arquitectura propuesta para Azure.
+
 ## Requisitos
 
 - Python 3.11 o posterior. El lockfile fija MCP SDK 2.3.0; el paquete admite la serie 2 desde esa versión.
