@@ -12,6 +12,8 @@ La [especificación propuesta de la parte 4](docs/parte-4/SPEC.md) reúne los cr
 
 La [ingesta local de C1](docs/parte-4/C1-evidencia.md) incluye los comandos para importar el vault y verificar su paridad entre PostgreSQL, Qdrant y el índice local.
 
+El [modo MCP persistente de C2](docs/parte-4/C2-evidencia.md) permite consultar en PostgreSQL y Qdrant por stdio con `VAULT_BACKEND=persistent`.
+
 ## Requisitos
 
 - Python 3.11 o posterior. El lockfile fija MCP SDK 2.3.0; el paquete admite la serie 2 desde esa versión.
