@@ -1,0 +1,25 @@
+# Local database for the persistence increment. The host port is allocated by Docker.
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg16-bookworm@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc
+    environment:
+      POSTGRES_DB: vault
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "vault"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+
+secrets:
+  db_password:
+    file: ${VAULT_DB_PASSWORD_FILE:?Indica un archivo de contraseña fuera del repositorio}

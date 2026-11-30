@@ -1,5 +1,5 @@
 # Linux amd64 / CPython 3.11. Regenerate with scripts/export_cpu_requirements.py.
-# Source uv.lock SHA-256: 06c33f6b484dea191115e7d124cb204a79ac12f5c6cd4382093de01237ea48c1
+# Source uv.lock SHA-256: 50b3a0e8fa894a277ad6b9ad8f9204480a507b60fb92f717e41d9d3352f5b10a
 # CUDA distributions omitted; the remaining pins and hashes come from uv.lock.
 annotated-doc==0.0.5 \
     --hash=sha256:117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101 \
