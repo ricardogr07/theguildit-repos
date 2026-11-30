@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import math
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Collection, Iterator, Mapping, Sequence
 
 from psycopg import Connection
 from uuid import UUID
@@ -137,14 +137,44 @@ class PostgresStore:
             )
         ]
 
-    def fragments(self, source: str, generation: str) -> list[Fragment]:
+    def active_document(self, path: str) -> Document | None:
+        """Read one published document; caller holds active_snapshot."""
+        row = self.connection.execute(
+            "SELECT d.path, d.content, d.sha256 FROM documents d "
+            "JOIN active_generations a ON a.source=d.source "
+            "AND a.generation=d.generation WHERE d.path=%s",
+            (path,),
+        ).fetchone()
+        return Document(*row) if row is not None else None
+
+    def active_documents(self) -> Iterator[Document]:
+        """Scan published documents in catalog order under active_snapshot."""
+        for row in self.connection.execute(
+            "SELECT d.path, d.content, d.sha256 FROM documents d "
+            "JOIN active_generations a ON a.source=d.source "
+            'AND a.generation=d.generation ORDER BY d.path COLLATE "C"'
+        ):
+            yield Document(*row)
+
+    def fragments(
+        self, source: str, generation: str, *, ids: Collection[str] | None = None
+    ) -> list[Fragment]:
+        if ids is not None and not ids:
+            return []
+        selection = "" if ids is None else "AND id=ANY(%s::uuid[]) "
+        parameters = (
+            (source, generation)
+            if ids is None
+            else (source, generation, list(ids))
+        )
         return [
             Fragment(str(r[0]), *r[1:])
             for r in self.connection.execute(
                 "SELECT id, path, ordinal, text, line_start, line_end FROM fragments "
                 "WHERE source=%s AND generation=%s "
-                'ORDER BY path COLLATE "C", ordinal',
-                (source, generation),
+                + selection
+                + 'ORDER BY path COLLATE "C", ordinal',
+                parameters,
             )
         ]
 
