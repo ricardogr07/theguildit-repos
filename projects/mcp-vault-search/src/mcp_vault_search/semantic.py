@@ -105,12 +105,69 @@ def _compute_content_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def note_chunks(root: Path, max_chars: int = 1_000, tokenizer=None, max_seq_length: int = 128) -> list[tuple[str, str, int, int, str]]:
-    """Return source slices with inclusive, one-based line ranges and a note hash."""
+def _validate_chunk_limits(max_chars: int, max_seq_length: int) -> None:
     if max_chars < 100:
         raise ValueError("max_chars debe ser al menos 100")
     if max_seq_length < 1:
         raise ValueError("max_seq_length debe ser positivo")
+
+
+def content_chunks(
+    content: str, max_chars: int = 1_000, tokenizer=None, max_seq_length: int = 128,
+) -> list[tuple[str, int, int]]:
+    """Split one decoded note, keeping the original text and inclusive line ranges."""
+    _validate_chunk_limits(max_chars, max_seq_length)
+    line_starts = []
+    paragraphs = []
+    paragraph_start = None
+    offset = 0
+    for line in content.splitlines(keepends=True):
+        line_starts.append(offset)
+        if line.strip():
+            if paragraph_start is None:
+                paragraph_start = offset
+        elif paragraph_start is not None:
+            paragraphs.append((paragraph_start, offset))
+            paragraph_start = None
+        offset += len(line)
+    if paragraph_start is not None:
+        paragraphs.append((paragraph_start, len(content)))
+
+    spans = []
+    chunk_start = None
+    chunk_end = 0
+    for start, end in paragraphs:
+        position = start
+        for paragraph_piece in _split_paragraph(content[start:end], max_chars):
+            pieces = [paragraph_piece]
+            if tokenizer is not None:
+                pieces = _split_by_tokens(paragraph_piece, tokenizer, max_seq_length)
+            for piece in pieces:
+                piece_end = position + len(piece)
+                if chunk_start is not None:
+                    candidate = content[chunk_start:piece_end]
+                    fits = len(candidate) <= max_chars
+                    if tokenizer is not None:
+                        fits = fits and len(tokenizer.encode(candidate)) <= max_seq_length
+                    if not fits:
+                        spans.append((chunk_start, chunk_end))
+                        chunk_start = None
+                if chunk_start is None:
+                    chunk_start = position
+                chunk_end = piece_end
+                position = piece_end
+    if chunk_start is not None:
+        spans.append((chunk_start, chunk_end))
+
+    return [
+        (content[start:end], bisect_right(line_starts, start), bisect_right(line_starts, end - 1))
+        for start, end in spans
+    ]
+
+
+def note_chunks(root: Path, max_chars: int = 1_000, tokenizer=None, max_seq_length: int = 128) -> list[tuple[str, str, int, int, str]]:
+    """Return source slices with inclusive, one-based line ranges and a note hash."""
+    _validate_chunk_limits(max_chars, max_seq_length)
 
     root = vault_root(root)
     chunks: list[tuple[str, str, int, int, str]] = []
@@ -124,56 +181,8 @@ def note_chunks(root: Path, max_chars: int = 1_000, tokenizer=None, max_seq_leng
             continue
 
         note_hash = _compute_content_hash(content)
-        line_starts = []
-        paragraphs = []
-        paragraph_start = None
-        offset = 0
-        for line in content.splitlines(keepends=True):
-            line_starts.append(offset)
-            if line.strip():
-                if paragraph_start is None:
-                    paragraph_start = offset
-            elif paragraph_start is not None:
-                paragraphs.append((paragraph_start, offset))
-                paragraph_start = None
-            offset += len(line)
-        if paragraph_start is not None:
-            paragraphs.append((paragraph_start, len(content)))
-
-        spans = []
-        chunk_start = None
-        chunk_end = 0
-        for start, end in paragraphs:
-            position = start
-            for paragraph_piece in _split_paragraph(content[start:end], max_chars):
-                pieces = [paragraph_piece]
-                if tokenizer is not None:
-                    pieces = _split_by_tokens(paragraph_piece, tokenizer, max_seq_length)
-                for piece in pieces:
-                    piece_end = position + len(piece)
-                    if chunk_start is not None:
-                        candidate = content[chunk_start:piece_end]
-                        fits = len(candidate) <= max_chars
-                        if tokenizer is not None:
-                            fits = fits and len(tokenizer.encode(candidate)) <= max_seq_length
-                        if not fits:
-                            spans.append((chunk_start, chunk_end))
-                            chunk_start = None
-                    if chunk_start is None:
-                        chunk_start = position
-                    chunk_end = piece_end
-                    position = piece_end
-        if chunk_start is not None:
-            spans.append((chunk_start, chunk_end))
-
-        for start, end in spans:
-            chunks.append((
-                relative_path,
-                content[start:end],
-                bisect_right(line_starts, start),
-                bisect_right(line_starts, end - 1),
-                note_hash,
-            ))
+        for text, first, last in content_chunks(content, max_chars, tokenizer, max_seq_length):
+            chunks.append((relative_path, text, first, last, note_hash))
     return chunks
 
 
@@ -191,7 +200,13 @@ def build_index(root: Path, embedder: Embedder) -> list[Chunk]:
     source = note_chunks(root, tokenizer=tokenizer, max_seq_length=max_seq_length)
     if not source:
         raise ValueError("No chunks found in vault")
+    return encode_chunks(source, embedder)
 
+
+def encode_chunks(source: list[tuple[str, str, int, int, str]], embedder: Embedder) -> list[Chunk]:
+    """Embed source slices and validate the batch before making it available."""
+    if not source:
+        return []
     texts = [text for _, text, _, _, _ in source]
     vectors = embedder.encode(texts, normalize_embeddings=True)
     try:

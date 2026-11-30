@@ -46,11 +46,13 @@ def _note_path(root: Path, relative_path: str) -> Path:
     return target
 
 
-def markdown_files(root: Path) -> Iterator[Path]:
+def markdown_files(root: Path, *, strict: bool = False) -> Iterator[Path]:
     root = vault_root(root)
     paths: list[Path] = []
 
     def report_error(error: OSError) -> None:
+        if strict:
+            raise error
         logger.warning("No se pudo recorrer el vault: %s", error)
 
     for directory, directories, filenames in os.walk(root, followlinks=False, onerror=report_error):
@@ -61,6 +63,8 @@ def markdown_files(root: Path) -> Iterator[Path]:
                 if not _is_link(parent / name):
                     safe_directories.append(name)
             except OSError as exc:
+                if strict:
+                    raise
                 logger.warning("Se omite directorio %s: %s", name, exc)
         directories[:] = safe_directories
         for name in filenames:
@@ -68,8 +72,12 @@ def markdown_files(root: Path) -> Iterator[Path]:
                 continue
             relative = (parent / name).relative_to(root)
             try:
+                if strict and _is_link(parent / name):
+                    continue
                 paths.append(_note_path(root, str(relative)))
             except (OSError, ValueError) as exc:
+                if strict:
+                    raise
                 logger.warning("Se omite nota %s: %s", relative, exc)
     yield from sorted(paths)
 
