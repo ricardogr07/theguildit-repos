@@ -9,6 +9,7 @@ dependencies = ["mcp[cli]>=2.3.0,<3"]
 
 [project.optional-dependencies]
 semantic = ["sentence-transformers>=5.0"]
+storage = ["psycopg[binary]>=3.2,<4", "qdrant-client>=1.16,<2"]
 
 [project.scripts]
 mcp-vault-search = "mcp_vault_search.server:main"
