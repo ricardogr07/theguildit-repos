@@ -8,6 +8,8 @@ Proyecto compañero de una serie de tutoriales en español para The Guild IT.
 
 La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte 2 incorpora `search_semantic` opcional y su checkpoint de referencia es `eb62f5d69b42a069bb4fde4c32fe918ac37a28ca`. La [imagen Docker lista para usar](docs/docker-ready.md) incluye las dependencias CPU y los pesos del modelo. Para ejecutar el servidor, montar la carpeta de notas en `/vault`.
 
+La [especificación propuesta de la parte 4](docs/parte-4/SPEC.md) reúne los criterios de aceptación, las decisiones de arquitectura y el baseline local para la persistencia en PostgreSQL y el acceso MCP remoto.
+
 ## Requisitos
 
 - Python 3.11 o posterior. El lockfile fija MCP SDK 2.3.0; el paquete admite la serie 2 desde esa versión.
