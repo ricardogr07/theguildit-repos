@@ -102,6 +102,19 @@ class IngestTests(unittest.TestCase):
         self.assertEqual(changed.embedded, 0)
         self.assertEqual(len(self.pg.rows), 1)
 
+    def test_pipeline_change_recomputes_unchanged_text(self):
+        previous = self.run_import()
+        self.model.max_seq_length = 96
+
+        current = self.run_import()
+
+        self.assertNotEqual(current.generation, previous.generation)
+        self.assertEqual(current.embedded, previous.fragments)
+        self.assertEqual(current.reused, 0)
+        self.assertEqual(
+            self.pg.settings("vault", current.generation)["max_seq_length"], 96
+        )
+
     def test_invalid_utf8_retains_snapshot(self):
         first = self.run_import()
         self.note.write_bytes(b"\xff")

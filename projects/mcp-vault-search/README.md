@@ -10,6 +10,8 @@ La parte 1 ofrece búsqueda literal y lectura con validación de rutas. La parte
 
 La [especificación propuesta de la parte 4](docs/parte-4/SPEC.md) reúne los criterios de aceptación, las decisiones de arquitectura y el baseline local para guardar documentos en PostgreSQL, buscar vectores en Qdrant e ingestar el código del propio repositorio mediante GitHub Actions.
 
+La [ingesta local de C1](docs/parte-4/C1-evidencia.md) incluye los comandos para importar el vault y verificar su paridad entre PostgreSQL, Qdrant y el índice local.
+
 ## Requisitos
 
 - Python 3.11 o posterior. El lockfile fija MCP SDK 2.3.0; el paquete admite la serie 2 desde esa versión.
