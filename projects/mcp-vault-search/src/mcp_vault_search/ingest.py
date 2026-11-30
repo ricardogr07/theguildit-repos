@@ -11,7 +11,7 @@ import json
 import logging
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import stat
 from typing import TYPE_CHECKING
 import unicodedata
@@ -24,12 +24,13 @@ from .semantic import (
     _validated_unit_vector,
     content_chunks,
 )
+from .source_documents import Document, SourceSnapshot
 from .vault import _is_link, _note_path
 
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from .storage import Document, PostgresStore, QdrantStore
+    from .storage import PostgresStore, QdrantStore
 
 
 @dataclass(frozen=True)
@@ -52,8 +53,6 @@ def _digest(value: object) -> str:
 
 
 def _scan(root: Path) -> list[Document]:
-    from .storage import Document
-
     root = root.expanduser().absolute()
     # Check each component before resolve, including a symlink/junction root.
     for part in (root, *root.parents):
@@ -120,6 +119,11 @@ def _cleanup(source: str, postgres: PostgresStore, qdrant: QdrantStore) -> None:
         )
 
 
+def _validate_source(source: str) -> None:
+    if not source.strip() or "\x00" in source:
+        raise ValueError("source must be nonempty and contain no NUL")
+
+
 def import_vault(
     root: Path,
     source: str,
@@ -129,160 +133,238 @@ def import_vault(
     *,
     allow_empty: bool = False,
 ) -> ImportResult:
-    """Publish only after verifying every staged point; failures retain the active pointer."""
-    from .storage import Fragment
-
-    if not source.strip() or "\x00" in source:
-        raise ValueError("source must be nonempty and contain no NUL")
+    """Capture a Markdown directory under its publication lock."""
+    _validate_source(source)
     with postgres.source_lock(source):
         documents = _scan(root)
         if not documents and not allow_empty:
             raise ValueError("Empty vault requires --allow-empty")
-        tokenizer = getattr(embedder, "tokenizer", None)
-        max_seq_length = getattr(embedder, "max_seq_length", 128)
-        if not isinstance(max_seq_length, int) or max_seq_length < 1:
-            raise ValueError("max_seq_length must be a positive integer")
-        settings = {
-            "model": MODEL_NAME,
-            "revision": MODEL_REVISION,
-            "device": "cpu",
-            "dimensions": 384,
-            "normalize": True,
-            "pipeline": "source-slices-v1",
-            "max_chars": 1000,
-            "max_seq_length": max_seq_length,
-            "tokenizer": tokenizer is not None,
-        }
-        revision = _digest([(d.path, d.sha256) for d in documents])
-        generation = _digest(
-            {"source": source, "revision": revision, "settings": settings}
-        )
-        fragments = []
-        for document in documents:
-            for ordinal, (_, text, start, end, _) in enumerate(
-                content_chunks(
-                    document.path,
-                    document.content,
-                    tokenizer=tokenizer,
-                    max_seq_length=max_seq_length,
-                )
-            ):
-                identity = _digest(
-                    [source, generation, document.path, ordinal, text, start, end]
-                )
-                fragments.append(
-                    Fragment(
-                        str(uuid.uuid5(uuid.NAMESPACE_URL, identity)),
-                        document.path,
-                        ordinal,
-                        text,
-                        start,
-                        end,
-                    )
-                )
-        active = postgres.active_generation(source)
-        qdrant.ensure_collection()
-        old_fragments = postgres.fragments(source, active) if active else []
-        old_vectors = qdrant.vectors(source, active) if active else {}
-        if active and _valid_vectors(old_vectors, [f.id for f in old_fragments]):
-            expected = [
-                (f.path, f.ordinal, f.text, f.line_start, f.line_end) for f in fragments
-            ]
-            observed = [
-                (f.path, f.ordinal, f.text, f.line_start, f.line_end)
-                for f in old_fragments
-            ]
-            if (
-                postgres.settings(source, active) == settings
-                and postgres.documents(source, active) == documents
-                and observed == expected
-            ):
-                _cleanup(source, postgres, qdrant)
-                return ImportResult(
-                    source,
-                    active,
-                    len(documents),
-                    len(fragments),
-                    0,
-                    len(fragments),
-                    False,
-                )
-        reusable = {}
-        if active and postgres.settings(source, active) == settings:
-            for fragment in old_fragments:
-                vector = old_vectors.get(fragment.id)
-                if vector is not None and _valid_vectors(
-                    {fragment.id: vector}, [fragment.id]
-                ):
-                    reusable[fragment.text] = vector
-        # A damaged active snapshot is repaired under a different generation, never in place.
-        if active == generation:
-            generation = _digest([generation, "repair", active])
-            fragments = [
-                Fragment(
-                    str(
-                        uuid.uuid5(
-                            uuid.NAMESPACE_URL,
-                            _digest(
-                                [
-                                    source,
-                                    generation,
-                                    f.path,
-                                    f.ordinal,
-                                    f.text,
-                                    f.line_start,
-                                    f.line_end,
-                                ]
-                            ),
-                        )
-                    ),
-                    f.path,
-                    f.ordinal,
-                    f.text,
-                    f.line_start,
-                    f.line_end,
-                )
-                for f in fragments
-            ]
-        missing = list(
-            dict.fromkeys(f.text for f in fragments if f.text not in reusable)
-        )
-        encoded = embedder.encode(missing, normalize_embeddings=True) if missing else []
-        if len(encoded) != len(missing):
-            raise ValueError("Model returned an incorrect vector count")
-        fresh = {
-            text: _validated_unit_vector(vector, context="Import", expected_dim=384)
-            for text, vector in zip(missing, encoded, strict=True)
-        }
-        points = {
-            f.id: reusable[f.text] if f.text in reusable else fresh[f.text]
-            for f in fragments
-        }
-        postgres.stage(source, generation, revision, settings, documents, fragments)
-        # Remove remnants of a failed candidate, including unexpected point IDs.
-        qdrant.delete_generation(source, generation)
-        qdrant.upsert(source, generation, points)
-        stored = qdrant.vectors(source, generation)
-        if not _valid_vectors(stored, points) or any(
-            not all(
-                math.isclose(a, b, rel_tol=1e-5, abs_tol=1e-6)
-                for a, b in zip(points[key], stored[key], strict=True)
-            )
-            for key in points
+        return _publish_locked(source, documents, postgres, qdrant, embedder)
+
+
+def import_snapshot(
+    snapshot: SourceSnapshot,
+    postgres: PostgresStore,
+    qdrant: QdrantStore,
+    embedder: Embedder,
+    *,
+    allow_empty: bool = False,
+) -> ImportResult:
+    """Publish a fully validated immutable input through the vault's storage path."""
+    _validate_source(snapshot.source)
+    if not snapshot.revision or not snapshot.extractor:
+        raise ValueError("Immutable snapshots require a revision and extractor")
+    documents = sorted(snapshot.documents, key=lambda document: document.path)
+    if not documents and not allow_empty:
+        raise ValueError("Empty snapshot requires --allow-empty")
+
+    names: set[str] = set()
+    for document in documents:
+        path = PurePosixPath(document.path)
+        if (
+            path.is_absolute()
+            or PureWindowsPath(document.path).drive
+            or any(part == ".." for part in path.parts)
+            or str(path) != document.path
+            or path.suffix.lower() != ".md"
+            or "\\" in document.path
+            or "\x00" in document.path
+            or "\x00" in document.content
         ):
-            raise ValueError("Qdrant verification failed")
-        postgres.activate(source, generation, active)
-        _cleanup(source, postgres, qdrant)
-        reused = sum(f.text in reusable for f in fragments)
-        return ImportResult(
-            source,
-            generation,
-            len(documents),
-            len(fragments),
-            len(missing),
-            reused,
-            True,
+            raise ValueError(
+                f"Invalid logical document path or content: {document.path!r}"
+            )
+        name = unicodedata.normalize("NFC", document.path).casefold()
+        if name in names:
+            raise ValueError(f"Colliding snapshot paths: {document.path}")
+        names.add(name)
+        if (
+            hashlib.sha256(document.content.encode("utf-8")).hexdigest()
+            != document.sha256
+        ):
+            raise ValueError(f"Snapshot document hash mismatch: {document.path}")
+
+    with postgres.source_lock(snapshot.source):
+        return _publish_locked(
+            snapshot.source,
+            documents,
+            postgres,
+            qdrant,
+            embedder,
+            source_revision=snapshot.revision,
+            extractor=snapshot.extractor,
         )
+
+
+def _publish_locked(
+    source: str,
+    documents: list[Document],
+    postgres: PostgresStore,
+    qdrant: QdrantStore,
+    embedder: Embedder,
+    *,
+    source_revision: str | None = None,
+    extractor: str | None = None,
+) -> ImportResult:
+    from .storage import Fragment
+
+    tokenizer = getattr(embedder, "tokenizer", None)
+    max_seq_length = getattr(embedder, "max_seq_length", 128)
+    if not isinstance(max_seq_length, int) or max_seq_length < 1:
+        raise ValueError("max_seq_length must be a positive integer")
+    settings = {
+        "model": MODEL_NAME,
+        "revision": MODEL_REVISION,
+        "device": "cpu",
+        "dimensions": 384,
+        "normalize": True,
+        "pipeline": "source-slices-v1",
+        "max_chars": 1000,
+        "max_seq_length": max_seq_length,
+        "tokenizer": tokenizer is not None,
+    }
+    document_hashes = [(d.path, d.sha256) for d in documents]
+    revision = (
+        source_revision if source_revision is not None else _digest(document_hashes)
+    )
+    if extractor is not None:
+        settings["extractor"] = extractor
+    identity = {"source": source, "revision": revision, "settings": settings}
+    if source_revision is not None:
+        identity["documents"] = document_hashes
+    generation = _digest(identity)
+    fragments = []
+    for document in documents:
+        for ordinal, (_, text, start, end, _) in enumerate(
+            content_chunks(
+                document.path,
+                document.content,
+                tokenizer=tokenizer,
+                max_seq_length=max_seq_length,
+            )
+        ):
+            identity = _digest(
+                [source, generation, document.path, ordinal, text, start, end]
+            )
+            fragments.append(
+                Fragment(
+                    str(uuid.uuid5(uuid.NAMESPACE_URL, identity)),
+                    document.path,
+                    ordinal,
+                    text,
+                    start,
+                    end,
+                )
+            )
+    active = postgres.active_generation(source)
+    previous_settings = postgres.settings(source, active) if active else None
+    if previous_settings is not None and ("extractor" in previous_settings) != (
+        extractor is not None
+    ):
+        raise ValueError("Source identity is already in use by a different input kind")
+    qdrant.ensure_collection()
+    old_fragments = postgres.fragments(source, active) if active else []
+    old_vectors = qdrant.vectors(source, active) if active else {}
+    if active and _valid_vectors(old_vectors, [f.id for f in old_fragments]):
+        expected = [
+            (f.path, f.ordinal, f.text, f.line_start, f.line_end) for f in fragments
+        ]
+        observed = [
+            (f.path, f.ordinal, f.text, f.line_start, f.line_end) for f in old_fragments
+        ]
+        if (
+            previous_settings == settings
+            and (
+                source_revision is None
+                or postgres.revision(source, active) == source_revision
+            )
+            and postgres.documents(source, active) == documents
+            and observed == expected
+        ):
+            _cleanup(source, postgres, qdrant)
+            return ImportResult(
+                source,
+                active,
+                len(documents),
+                len(fragments),
+                0,
+                len(fragments),
+                False,
+            )
+    reusable = {}
+    if active and previous_settings == settings:
+        for fragment in old_fragments:
+            vector = old_vectors.get(fragment.id)
+            if vector is not None and _valid_vectors(
+                {fragment.id: vector}, [fragment.id]
+            ):
+                reusable[fragment.text] = vector
+    # A damaged active snapshot is repaired under a different generation, never in place.
+    if active == generation:
+        generation = _digest([generation, "repair", active])
+        fragments = [
+            Fragment(
+                str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL,
+                        _digest(
+                            [
+                                source,
+                                generation,
+                                f.path,
+                                f.ordinal,
+                                f.text,
+                                f.line_start,
+                                f.line_end,
+                            ]
+                        ),
+                    )
+                ),
+                f.path,
+                f.ordinal,
+                f.text,
+                f.line_start,
+                f.line_end,
+            )
+            for f in fragments
+        ]
+    missing = list(dict.fromkeys(f.text for f in fragments if f.text not in reusable))
+    encoded = embedder.encode(missing, normalize_embeddings=True) if missing else []
+    if len(encoded) != len(missing):
+        raise ValueError("Model returned an incorrect vector count")
+    fresh = {
+        text: _validated_unit_vector(vector, context="Import", expected_dim=384)
+        for text, vector in zip(missing, encoded, strict=True)
+    }
+    points = {
+        f.id: reusable[f.text] if f.text in reusable else fresh[f.text]
+        for f in fragments
+    }
+    postgres.stage(source, generation, revision, settings, documents, fragments)
+    # Remove remnants of a failed candidate, including unexpected point IDs.
+    qdrant.delete_generation(source, generation)
+    qdrant.upsert(source, generation, points)
+    stored = qdrant.vectors(source, generation)
+    if not _valid_vectors(stored, points) or any(
+        not all(
+            math.isclose(a, b, rel_tol=1e-5, abs_tol=1e-6)
+            for a, b in zip(points[key], stored[key], strict=True)
+        )
+        for key in points
+    ):
+        raise ValueError("Qdrant verification failed")
+    postgres.activate(source, generation, active)
+    _cleanup(source, postgres, qdrant)
+    reused = sum(f.text in reusable for f in fragments)
+    return ImportResult(
+        source,
+        generation,
+        len(documents),
+        len(fragments),
+        len(missing),
+        reused,
+        True,
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -292,8 +374,33 @@ def main(argv: list[str] | None = None) -> None:
     vault.add_argument("path", type=Path)
     vault.add_argument("--source", default="vault")
     vault.add_argument("--allow-empty", action="store_true")
+    wikipedia = commands.add_parser("wikipedia")
+    wikipedia.add_argument("--language", choices=("es", "en"), required=True)
+    wikipedia.add_argument(
+        "--snapshot", type=Path, help="Offline MediaWiki API response"
+    )
+    codebase = commands.add_parser("codebase")
+    codebase.add_argument("repo", type=Path)
+    codebase.add_argument(
+        "--sha", required=True, help="Full commit SHA from the local object tree"
+    )
+    codebase.add_argument("--manifest-only", action="store_true")
+    codebase.add_argument("--allow-empty", action="store_true")
     args = parser.parse_args(argv)
     try:
+        snapshot = None
+        if args.command == "wikipedia":
+            from .wikipedia import load_wikipedia
+
+            snapshot = load_wikipedia(args.language, args.snapshot)
+        elif args.command == "codebase":
+            from .codebase import load_codebase
+
+            snapshot = load_codebase(args.repo, args.sha)
+            if args.manifest_only:
+                print(json.dumps(snapshot.manifest, sort_keys=True, ensure_ascii=False))
+                return
+
         import psycopg
         from qdrant_client import QdrantClient
         from sentence_transformers import SentenceTransformer
@@ -310,20 +417,33 @@ def main(argv: list[str] | None = None) -> None:
                     timeout=30,
                 )
             ) as client:
-                result = import_vault(
-                    args.path,
-                    args.source,
-                    PostgresStore(connection),
-                    QdrantStore(
-                        client,
-                        os.getenv(
-                            "GUILDIT_QDRANT_COLLECTION", "vault_chunks_minilm_v1"
-                        ),
-                    ),
-                    model,
-                    allow_empty=args.allow_empty,
+                postgres = PostgresStore(connection)
+                qdrant = QdrantStore(
+                    client,
+                    os.getenv("GUILDIT_QDRANT_COLLECTION", "vault_chunks_minilm_v1"),
                 )
-        print(json.dumps(asdict(result)))
+                if snapshot is None:
+                    result = import_vault(
+                        args.path,
+                        args.source,
+                        postgres,
+                        qdrant,
+                        model,
+                        allow_empty=args.allow_empty,
+                    )
+                else:
+                    result = import_snapshot(
+                        snapshot,
+                        postgres,
+                        qdrant,
+                        model,
+                        allow_empty=getattr(args, "allow_empty", False),
+                    )
+        receipt = asdict(result)
+        if snapshot is not None:
+            receipt["revision"] = snapshot.revision
+            receipt["manifest_sha256"] = _digest(snapshot.manifest)
+        print(json.dumps(receipt))
     except (ImportError, KeyError, OSError, ValueError) as exc:
         parser.exit(1, f"Import failed: {exc}\n")
 
