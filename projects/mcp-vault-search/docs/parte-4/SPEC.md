@@ -21,7 +21,7 @@ La edición de una nota en el backend de archivos puede invalidar el resultado s
 
 ## Backlog y checkpoints
 
-Para cada incremento de código, empezar con la prueba indicada, observar su fallo e implementar lo necesario para que pase. Conservar en la evidencia el SHA, comando, versiones y resultado. Distinguir pruebas con sustitutos, integración con ambos servicios, pesos reales y conexión del cliente.
+El [plan de implementación](PLAN.md) desarrolla cada checkpoint en commits, comprobaciones y criterios de cierre. Su lista de revisión reúne las decisiones pendientes de C0.
 
 | Orden | Dependencia | Primer caso y criterio de cierre |
 | --- | --- | --- |
