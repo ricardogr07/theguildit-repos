@@ -15,15 +15,10 @@ from psycopg.types.json import Jsonb
 from qdrant_client import models
 from qdrant_client.http.exceptions import UnexpectedResponse
 
+from .source_documents import Document as Document
+
 PUBLICATION_LOCK = 716307312581
 SOURCE_NAMESPACE = 1347638356
-
-
-@dataclass(frozen=True)
-class Document:
-    path: str
-    content: str
-    sha256: str
 
 
 @dataclass(frozen=True)
@@ -66,6 +61,15 @@ class PostgresStore:
     def settings(self, source: str, generation: str) -> dict[str, Any]:
         row = self.connection.execute(
             "SELECT settings FROM generations WHERE source=%s AND generation=%s",
+            (source, generation),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Unknown generation")
+        return row[0]
+
+    def revision(self, source: str, generation: str) -> str:
+        row = self.connection.execute(
+            "SELECT revision FROM generations WHERE source=%s AND generation=%s",
             (source, generation),
         ).fetchone()
         if row is None:
@@ -163,9 +167,7 @@ class PostgresStore:
             return []
         selection = "" if ids is None else "AND id=ANY(%s::uuid[]) "
         parameters = (
-            (source, generation)
-            if ids is None
-            else (source, generation, list(ids))
+            (source, generation) if ids is None else (source, generation, list(ids))
         )
         return [
             Fragment(str(r[0]), *r[1:])
