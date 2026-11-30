@@ -14,6 +14,8 @@ La [ingesta local de C1](docs/parte-4/C1-evidencia.md) incluye los comandos para
 
 El [modo MCP persistente de C2](docs/parte-4/C2-evidencia.md) permite consultar en PostgreSQL y Qdrant por stdio con `VAULT_BACKEND=persistent`.
 
+El [importador de fuentes de C3](docs/parte-4/C3-evidencia.md) carga Wikipedia en inglés y español y el código de este repositorio por revisión fija.
+
 ## Requisitos
 
 - Python 3.11 o posterior. El lockfile fija MCP SDK 2.3.0; el paquete admite la serie 2 desde esa versión.
