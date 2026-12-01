@@ -44,7 +44,7 @@ run "up" {
     error_message = "Up must create exactly one VM, disk attachment and shutdown schedule."
   }
   assert {
-    condition     = azurerm_linux_virtual_machine.demo[0].size == "Standard_B2als_v2" && azurerm_linux_virtual_machine.demo[0].os_disk[0].disk_size_gb == 32 && azurerm_linux_virtual_machine.demo[0].os_disk[0].storage_account_type == "Standard_LRS"
+    condition     = azurerm_linux_virtual_machine.demo[0].size == "Standard_B2s" && azurerm_linux_virtual_machine.demo[0].os_disk[0].disk_size_gb == 32 && azurerm_linux_virtual_machine.demo[0].os_disk[0].storage_account_type == "Standard_LRS"
     error_message = "Keep the measured 4 GiB VM and 32 GiB disposable OS disk."
   }
   assert {

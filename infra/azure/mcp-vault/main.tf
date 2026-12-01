@@ -112,7 +112,7 @@ resource "azurerm_linux_virtual_machine" "demo" {
   name                            = "${var.name_prefix}-vm"
   location                        = azurerm_resource_group.demo.location
   resource_group_name             = azurerm_resource_group.demo.name
-  size                            = "Standard_B2als_v2"
+  size                            = var.vm_size
   admin_username                  = "azureuser"
   disable_password_authentication = true
   network_interface_ids           = [azurerm_network_interface.demo.id]

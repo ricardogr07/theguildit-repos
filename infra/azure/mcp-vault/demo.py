@@ -24,6 +24,7 @@ PROJECT = "projects/mcp-vault-search"
 VM = "azurerm_linux_virtual_machine.demo[0]"
 ATTACHMENT = "azurerm_virtual_machine_data_disk_attachment.data[0]"
 SCHEDULE = "azurerm_dev_test_global_vm_shutdown_schedule.demo[0]"
+QUOTA_FAMILIES = {"Standard_B2s": "standardbsfamily", "Standard_B2als_v2": "standardbasv2family"}
 PERSISTENT = {
     "azurerm_resource_group.demo", "azurerm_virtual_network.demo", "azurerm_subnet.demo",
     "azurerm_network_security_group.demo", "azurerm_network_security_rule.https",
@@ -63,7 +64,7 @@ def inspect_plan(plan: dict, operation: str) -> bool:
             raise ValueError("Up requires exactly the demo VM, data attachment and shutdown schedule")
         after = {address: changes[address]["change"]["after"] or {}
                  for address in (VM, ATTACHMENT, SCHEDULE)}
-        if after[VM].get("size") != "Standard_B2als_v2" or after[VM].get("location") != "eastus":
+        if after[VM].get("size") not in QUOTA_FAMILIES or after[VM].get("location") != "eastus":
             raise ValueError("Unexpected VM size or region for the demo budget")
         if after[ATTACHMENT].get("lun") != 0:
             raise ValueError("The persistent disk must attach at LUN 0")
@@ -122,6 +123,13 @@ def run(*argv: str | Path, input: bytes | None = None, timeout: int = 1200) -> s
 
 def azure(*args: str, **kwargs) -> str:
     return run("az", *args, "--subscription", SUBSCRIPTION, "--only-show-errors", **kwargs)
+
+
+def check_quota(usage: list[dict], vm_size: str) -> None:
+    remaining = {item["name"]["value"].lower(): item["limit"] - item["currentValue"]
+                 for item in usage}
+    if min(remaining.get("cores", 0), remaining.get(QUOTA_FAMILIES[vm_size], 0)) < 2:
+        raise ValueError(f"AZ-900 needs two available East US vCPUs for {vm_size}")
 
 
 def output() -> dict:
@@ -249,6 +257,9 @@ def operate(args) -> None:
         minutes = check_window(variables["shutdown_utc"]["value"], datetime.now(timezone.utc))
         deadline = time.monotonic() + (minutes * 60) - 60
         prefix = variables["name_prefix"]["value"]
+        counters = json.loads(azure("vm", "list-usage", "--location", "eastus", "-o", "json",
+                                   timeout=within(deadline, 60)))
+        check_quota(counters, variables["vm_size"]["value"])
         try:
             print("Applying the verified 1-VM plan", flush=True)
             run("terraform", "apply", "-input=false", saved, timeout=within(deadline))

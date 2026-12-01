@@ -10,13 +10,13 @@ El disco S4 del SO se elimina al aplicar `down`.
 
 | Concepto en un mes de 31 días | Tarifa usada | Estimación USD |
 | --- | ---: | ---: |
-| Standard_B2als_v2, hasta 31 horas | 0.0376/h | 1.17 |
+| Standard_B2s, hasta 31 horas | 0.0416/h | 1.29 |
 | Disco de datos Standard SSD E4 de 32 GiB | 2.40/mes | 2.40 |
 | IPv4 Standard retenida, hasta 744 horas | 0.005/h | 3.72 |
 | Disco del SO Standard HDD S4 conservado el mes completo | 1.536/mes | 1.54 |
-| **Subtotal** | | **8.82** |
+| **Subtotal** | | **8.95** |
 
-El cálculo reserva aproximadamente 1.18 USD del límite de 10 USD para el estado
+El cálculo reserva aproximadamente 1.05 USD del límite de 10 USD para el estado
 remoto, operaciones y transferencia. Consultar las tarifas aplicables antes
 de encender y vigilar el coste real en AZ-900. El presupuesto de Azure envía
 alertas y la programación desasigna la VM. El consumo, el almacenamiento y el
@@ -24,6 +24,11 @@ tráfico pueden generar cargos adicionales. `down` conserva los costes de IP y
 disco de datos. [Tarifas minoristas de Azure](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
 · [Cobro según el estado de la VM](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
 · [Presupuestos de Azure](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets)
+
+AZ-900 reportó 10 vCPU de cuota para la familia BS y cero para Basv2 en
+East US. La opción `vm_size` también acepta `Standard_B2als_v2` cuando haya
+cuota de esa familia. Microsoft anunció la retirada de B-series V1 para
+noviembre de 2028. [Calendario de retiro de Azure](https://learn.microsoft.com/en-us/azure/virtual-machines/migration/sizes/previous-gen-series-capacity-limitations)
 
 `up` abre una ventana de hasta una hora al día. Configurar una hora fija
 `shutdown_utc` en UTC y arrancar entre 60 y 45 minutos antes. El apagado diario

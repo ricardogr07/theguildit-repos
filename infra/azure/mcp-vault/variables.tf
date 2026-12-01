@@ -18,6 +18,16 @@ variable "instance_count" {
   }
 }
 
+variable "vm_size" {
+  description = "Budgeted x86 VM, with 2 vCPUs and 4 GiB for the local sizing baseline."
+  type        = string
+  default     = "Standard_B2s"
+  validation {
+    condition     = contains(["Standard_B2s", "Standard_B2als_v2"], var.vm_size)
+    error_message = "Choose one of the two budgeted 4 GiB VM sizes."
+  }
+}
+
 variable "name_prefix" {
   description = "Stable name prefix; changing it would replace persistent resources."
   type        = string
