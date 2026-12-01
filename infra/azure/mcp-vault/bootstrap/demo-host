@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+[[ $EUID == 0 ]] || { echo 'Run with sudo' >&2; exit 1; }
+lib=/usr/local/lib/guildit-demo
+root=/srv/guildit-demo
+app=/opt/guildit-demo
+exec 9>/run/lock/guildit-demo.lock
+flock -w 900 9 || exit 1
+mounted() {
+    mountpoint -q "$root" || { echo 'Retained disk is not mounted' >&2; exit 1; }
+    [[ $(cat "$root/.guildit-managed") == guildit-demo-v1 ]] || exit 1
+}
+compose() {
+    docker compose --project-name guildit-demo --env-file "$app/runtime.env" \
+        --project-directory "$app/current/projects/mcp-vault-search" \
+        -f "$app/current/projects/mcp-vault-search/compose.demo.yaml" "$@"
+}
+case "${1:-}" in
+    setup)
+        "$lib/setup.sh"
+        ;;
+    tokens)
+        mounted
+        python3 "$lib/host-files.py" tokens
+        # Compose bind secrets must be rebound after an atomic replacement.
+        if [[ -f "$app/runtime.env" ]]; then
+            compose up -d --no-deps --force-recreate mcp
+        fi
+        ;;
+    down)
+        mounted
+        if systemctl is-active --quiet guildit-codebase.timer; then
+            systemctl stop guildit-codebase.timer
+        fi
+        if [[ -f "$app/runtime.env" ]]; then
+            compose down --timeout 90
+        fi
+        ;;
+    deploy)
+        [[ $# == 3 || $# == 4 ]] || { echo 'deploy REPO_ARCHIVE DOMAIN [ACME_EMAIL]' >&2; exit 1; }
+        mounted
+        archive=$(realpath -- "$2")
+        [[ -f "$archive" ]] || exit 1
+        domain=$3
+        email=${4:-}
+        # Values are written to dotenv and Caddy; prohibit expansion/control syntax.
+        [[ "$domain" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$ && ${#domain} -le 253 ]] || exit 1
+        [[ -z "$email" || "$email" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]] || exit 1
+        install -d -m 0755 "$app"
+        staging=$(mktemp -d "$app/release.XXXXXXXX")
+        trap 'rm -rf -- "$staging"' EXIT
+        python3 "$lib/host-files.py" extract "$archive" "$staging"
+        project="$staging/projects/mcp-vault-search"
+        for required in compose.demo.yaml Dockerfile docker/Caddyfile.public docker/fixtures/vault; do
+            [[ -e "$project/$required" ]] || { echo "Missing source: $required" >&2; exit 1; }
+        done
+        for name in db_admin_password db_reader_password db_writer_password qdrant_reader_key qdrant_writer_key; do
+            secret="$root/secrets/$name"
+            if [[ ! -e "$secret" ]]; then
+                python3 -c 'import secrets; print(secrets.token_hex(32))' > "$secret"
+            fi
+            [[ -f "$secret" && ! -L "$secret" && -s "$secret" ]] || exit 1
+            # PostgreSQL and the application run as different IDs. Only root can
+            # traverse the host's 0700 directory; Compose mounts each file into
+            # just the service identities that require it.
+            chown root:root "$secret"
+            chmod 0444 "$secret"
+        done
+        # HTTP requires a nonempty map. This random digest has no issued token:
+        # no user can authenticate until the explicit stdin tokens command.
+        if [[ ! -e "$root/secrets/mcp_tokens.json" ]]; then
+            python3 -c 'import json,secrets; print(json.dumps({"bootstrap-disabled":secrets.token_hex(32)}))' > "$root/secrets/mcp_tokens.json"
+        fi
+        chown 10001:10001 "$root/secrets/mcp_tokens.json"
+        chmod 0400 "$root/secrets/mcp_tokens.json"
+        if [[ -f "$app/runtime.env" ]]; then
+            compose down --timeout 90
+        fi
+        # Trusted admin source may run build steps as root through Docker.
+        # Tar validation is protection against archive traversal, not a sandbox.
+        if [[ -d "$app/current" ]]; then
+            rm -rf -- "$app/previous"
+            mv "$app/current" "$app/previous"
+        fi
+        mv "$staging" "$app/current"
+        trap - EXIT
+        project="$app/current/projects/mcp-vault-search"
+        if [[ -z "$email" ]]; then
+            sed '/^[[:space:]]*email /d' "$project/docker/Caddyfile.public" > "$app/Caddyfile.public"
+        else
+            cp "$project/docker/Caddyfile.public" "$app/Caddyfile.public"
+        fi
+        chmod 0644 "$app/Caddyfile.public"
+        cat > "$app/runtime.env" <<EOF
+GUILDIT_DATA_ROOT=$root/data
+GUILDIT_SECRETS_DIR=$root/secrets
+GUILDIT_DOMAIN=$domain
+GUILDIT_ACME_EMAIL=$email
+GUILDIT_CADDYFILE=$app/Caddyfile.public
+GUILDIT_HTTPS_BIND=0.0.0.0
+GUILDIT_HTTPS_PORT=443
+GUILDIT_VAULT_PATH=$project/docker/fixtures/vault
+GUILDIT_IMPORT_ROOT=$project/docker/fixtures
+VAULT_HTTP_ALLOWED_ORIGINS=https://$domain
+EOF
+        compose build mcp
+        compose up -d --wait --wait-timeout 300 db qdrant
+        if [[ ! -f "$root/state/public-fixture-imported-v1" ]]; then
+            compose --profile tools run --rm importer
+            touch "$root/state/public-fixture-imported-v1"
+        fi
+        compose up -d --wait --wait-timeout 300 mcp caddy
+        units="$project/docker/codebase"
+        if [[ -f "$root/secrets/github-app.env" && -f "$root/secrets/github-app.pem" ]] &&
+           [[ -f "$units/guildit-codebase.service" && -f "$units/guildit-codebase.timer" ]]; then
+            install -m 0644 "$units/guildit-codebase.service" "$units/guildit-codebase.timer" /etc/systemd/system/
+            systemctl daemon-reload
+            systemctl enable --now guildit-codebase.timer
+        fi
+        echo "Demo started: https://$domain/mcp (certificate provisioning can take time)"
+        ;;
+    *)
+        echo 'Usage: demo-host {setup|tokens|down|deploy REPO_ARCHIVE DOMAIN [ACME_EMAIL]}' >&2
+        exit 2
+        ;;
+esac
