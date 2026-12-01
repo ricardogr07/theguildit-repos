@@ -12,27 +12,27 @@ def item(kind, name, actions, **after):
 
 def up_plan():
     vm = item("azurerm_linux_virtual_machine", "demo[0]", ["create"],
-              size="Standard_B2s", location="eastus")
+              size="Standard_D2as_v4", location="eastus")
     disk = item("azurerm_virtual_machine_data_disk_attachment", "data[0]", ["create"], lun=0)
     schedule = item("azurerm_dev_test_global_vm_shutdown_schedule", "demo[0]",
                     ["create"], enabled=True, timezone="UTC", daily_recurrence_time="0300")
     return {"resource_changes": [vm, disk, schedule],
-            "variables": {"shutdown_utc": {"value": "0300"}}}
+            "variables": {"shutdown_utc": {"value": "0300"}, "vm_size": {"value": "Standard_D2as_v4"}}}
 
 
 class DemoOperatorTest(unittest.TestCase):
     def test_quota_requires_both_regional_and_family_capacity(self):
         quota = [
             {"name": {"value": "cores"}, "limit": 10, "currentValue": 8},
-            {"name": {"value": "standardBSFamily"}, "limit": 10, "currentValue": 0},
+            {"name": {"value": "standardDASv4Family"}, "limit": 10, "currentValue": 0},
             {"name": {"value": "standardBasv2Family"}, "limit": 0, "currentValue": 0},
         ]
-        check_quota(quota, "Standard_B2s")
+        check_quota(quota, "Standard_D2as_v4")
         with self.assertRaises(ValueError):
             check_quota(quota, "Standard_B2als_v2")
         quota[0]["currentValue"] = 9
         with self.assertRaises(ValueError):
-            check_quota(quota, "Standard_B2s")
+            check_quota(quota, "Standard_D2as_v4")
 
     def test_window_accepts_one_daily_hour_without_midnight_overflow(self):
         self.assertEqual(check_window("0300", datetime(2026, 12, 1, 2, 5, tzinfo=timezone.utc)), 55)
@@ -70,6 +70,13 @@ class DemoOperatorTest(unittest.TestCase):
         plan = up_plan()
         plan["variables"]["shutdown_utc"]["value"] = "0400"
         with self.assertRaisesRegex(ValueError, "match"):
+            inspect_plan(plan, "up")
+
+    def test_plan_rejects_a_data_disk_outside_the_budget(self):
+        plan = up_plan()
+        plan["resource_changes"].append(item("azurerm_managed_disk", "data", ["create"],
+                                             disk_size_gb=1024, storage_account_type="Premium_LRS"))
+        with self.assertRaisesRegex(ValueError, "8 GiB"):
             inspect_plan(plan, "up")
 
     def test_replacements_are_never_applied_by_up_or_down(self):

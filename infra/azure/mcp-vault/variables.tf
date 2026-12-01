@@ -19,12 +19,12 @@ variable "instance_count" {
 }
 
 variable "vm_size" {
-  description = "Budgeted x86 VM, with 2 vCPUs and 4 GiB for the local sizing baseline."
+  description = "Budgeted x86 VM, with 2 vCPUs and at least 4 GiB for the local sizing baseline."
   type        = string
-  default     = "Standard_B2s"
+  default     = "Standard_D2as_v4"
   validation {
-    condition     = contains(["Standard_B2s", "Standard_B2als_v2"], var.vm_size)
-    error_message = "Choose one of the two budgeted 4 GiB VM sizes."
+    condition     = contains(["Standard_B2als_v2", "Standard_D2as_v4"], var.vm_size)
+    error_message = "Choose one of the budgeted x86 VM sizes."
   }
 }
 

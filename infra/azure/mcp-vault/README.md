@@ -2,21 +2,21 @@
 
 Usar la suscripción `AZ-900`, East US y el DNS de Azure. El servidor usa Compose
 de C4 con PostgreSQL, Qdrant y TLS sobre `/mcp`. El NSG permite HTTPS y restringe
-SSH a la IPv4 del operador. La VM Ubuntu tiene 2 vCPU y 4 GiB. El disco de datos
-E4 de 32 GiB conserva la base, el índice, los certificados y los secretos.
+SSH a la IPv4 del operador. La VM Ubuntu tiene 2 vCPU y 8 GiB. El disco de datos
+E2 de 8 GiB conserva la base, el índice, los certificados y los secretos.
 El disco S4 del SO se elimina al aplicar `down`.
 
 ## Presupuesto de referencia
 
 | Concepto en un mes de 31 días | Tarifa usada | Estimación USD |
 | --- | ---: | ---: |
-| Standard_B2s, hasta 31 horas | 0.0416/h | 1.29 |
-| Disco de datos Standard SSD E4 de 32 GiB | 2.40/mes | 2.40 |
+| Standard_D2as_v4, hasta 31 horas | 0.096/h | 2.98 |
+| Disco de datos Standard SSD E2 de 8 GiB | 0.60/mes | 0.60 |
 | IPv4 Standard retenida, hasta 744 horas | 0.005/h | 3.72 |
 | Disco del SO Standard HDD S4 conservado el mes completo | 1.536/mes | 1.54 |
-| **Subtotal** | | **8.95** |
+| **Subtotal** | | **8.83** |
 
-El cálculo reserva aproximadamente 1.05 USD del límite de 10 USD para el estado
+El cálculo reserva aproximadamente 1.17 USD del límite de 10 USD para el estado
 remoto, operaciones y transferencia. Consultar las tarifas aplicables antes
 de encender y vigilar el coste real en AZ-900. El presupuesto de Azure envía
 alertas y la programación desasigna la VM. El consumo, el almacenamiento y el
@@ -25,10 +25,10 @@ disco de datos. [Tarifas minoristas de Azure](https://learn.microsoft.com/en-us/
 · [Cobro según el estado de la VM](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
 · [Presupuestos de Azure](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets)
 
-AZ-900 reportó 10 vCPU de cuota para la familia BS y cero para Basv2 en
-East US. La opción `vm_size` también acepta `Standard_B2als_v2` cuando haya
-cuota de esa familia. Microsoft anunció la retirada de B-series V1 para
-noviembre de 2028. [Calendario de retiro de Azure](https://learn.microsoft.com/en-us/azure/virtual-machines/migration/sizes/previous-gen-series-capacity-limitations)
+AZ-900 reportó 10 vCPU disponibles para la familia DASv4 en East US.
+La familia Basv2 devolvió cuota cero y el catálogo restringió `Standard_B2s`
+para esta suscripción. La opción `vm_size` admite `Standard_B2als_v2` cuando
+haya cuota de esa familia. [Cuotas por familia de VM](https://learn.microsoft.com/en-us/azure/virtual-machines/quotas)
 
 `up` abre una ventana de hasta una hora al día. Configurar una hora fija
 `shutdown_utc` en UTC y arrancar entre 60 y 45 minutos antes. El apagado diario

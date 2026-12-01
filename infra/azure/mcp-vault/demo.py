@@ -24,7 +24,10 @@ PROJECT = "projects/mcp-vault-search"
 VM = "azurerm_linux_virtual_machine.demo[0]"
 ATTACHMENT = "azurerm_virtual_machine_data_disk_attachment.data[0]"
 SCHEDULE = "azurerm_dev_test_global_vm_shutdown_schedule.demo[0]"
-QUOTA_FAMILIES = {"Standard_B2s": "standardbsfamily", "Standard_B2als_v2": "standardbasv2family"}
+QUOTA_FAMILIES = {
+    "Standard_B2als_v2": "standardbasv2family",
+    "Standard_D2as_v4": "standarddasv4family",
+}
 PERSISTENT = {
     "azurerm_resource_group.demo", "azurerm_virtual_network.demo", "azurerm_subnet.demo",
     "azurerm_network_security_group.demo", "azurerm_network_security_rule.https",
@@ -66,10 +69,16 @@ def inspect_plan(plan: dict, operation: str) -> bool:
                  for address in (VM, ATTACHMENT, SCHEDULE)}
         if after[VM].get("size") not in QUOTA_FAMILIES or after[VM].get("location") != "eastus":
             raise ValueError("Unexpected VM size or region for the demo budget")
+        variables = plan.get("variables", {})
+        if after[VM]["size"] != variables.get("vm_size", {}).get("value"):
+            raise ValueError("The planned VM size must match the quota check")
+        disk = changes.get("azurerm_managed_disk.data", {}).get("change", {}).get("after")
+        if disk and (disk.get("disk_size_gb"), disk.get("storage_account_type")) != (8, "StandardSSD_LRS"):
+            raise ValueError("The data disk must be the budgeted 8 GiB Standard SSD")
         if after[ATTACHMENT].get("lun") != 0:
             raise ValueError("The persistent disk must attach at LUN 0")
         shutdown = after[SCHEDULE]
-        configured = plan.get("variables", {}).get("shutdown_utc", {}).get("value")
+        configured = variables.get("shutdown_utc", {}).get("value")
         if not shutdown.get("enabled") or shutdown.get("timezone") != "UTC":
             raise ValueError("Up requires an enabled UTC shutdown schedule")
         if shutdown.get("daily_recurrence_time") != configured:

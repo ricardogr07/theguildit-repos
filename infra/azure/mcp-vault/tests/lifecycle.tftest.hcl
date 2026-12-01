@@ -44,16 +44,16 @@ run "up" {
     error_message = "Up must create exactly one VM, disk attachment and shutdown schedule."
   }
   assert {
-    condition     = azurerm_linux_virtual_machine.demo[0].size == "Standard_B2s" && azurerm_linux_virtual_machine.demo[0].os_disk[0].disk_size_gb == 32 && azurerm_linux_virtual_machine.demo[0].os_disk[0].storage_account_type == "Standard_LRS"
-    error_message = "Keep the measured 4 GiB VM and 32 GiB disposable OS disk."
+    condition     = azurerm_linux_virtual_machine.demo[0].size == "Standard_D2as_v4" && azurerm_linux_virtual_machine.demo[0].os_disk[0].disk_size_gb == 32 && azurerm_linux_virtual_machine.demo[0].os_disk[0].storage_account_type == "Standard_LRS"
+    error_message = "Keep the budgeted VM and 32 GiB disposable OS disk."
   }
   assert {
     condition     = azurerm_linux_virtual_machine.demo[0].source_image_reference[0].publisher == "Canonical" && azurerm_linux_virtual_machine.demo[0].source_image_reference[0].offer == "ubuntu-24_04-lts" && azurerm_linux_virtual_machine.demo[0].source_image_reference[0].sku == "server" && azurerm_linux_virtual_machine.demo[0].admin_username == "azureuser" && azurerm_linux_virtual_machine.demo[0].disable_password_authentication
     error_message = "Use Ubuntu 24.04 amd64 with key-only operator SSH."
   }
   assert {
-    condition     = azurerm_managed_disk.data.disk_size_gb == 32 && azurerm_managed_disk.data.storage_account_type == "StandardSSD_LRS" && azurerm_virtual_machine_data_disk_attachment.data[0].lun == 0
-    error_message = "Persistent data must use the E4 32 GiB LUN0 disk."
+    condition     = azurerm_managed_disk.data.disk_size_gb == 8 && azurerm_managed_disk.data.storage_account_type == "StandardSSD_LRS" && azurerm_virtual_machine_data_disk_attachment.data[0].lun == 0
+    error_message = "Persistent data must use the E2 8 GiB LUN0 disk."
   }
   assert {
     condition     = azurerm_public_ip.demo.allocation_method == "Static" && azurerm_public_ip.demo.sku == "Standard" && azurerm_public_ip.demo.ip_version == "IPv4" && azurerm_public_ip.demo.domain_name_label == var.dns_label
@@ -77,7 +77,7 @@ run "down" {
     error_message = "Down removes only compute, attachment and shutdown schedule."
   }
   assert {
-    condition     = azurerm_managed_disk.data.disk_size_gb == 32 && azurerm_public_ip.demo.domain_name_label == var.dns_label && azurerm_network_interface.demo.name == "guildit-mcp-nic" && azurerm_network_security_group.demo.name == "guildit-mcp-nsg"
+    condition     = azurerm_managed_disk.data.disk_size_gb == 8 && azurerm_public_ip.demo.domain_name_label == var.dns_label && azurerm_network_interface.demo.name == "guildit-mcp-nic" && azurerm_network_security_group.demo.name == "guildit-mcp-nsg"
     error_message = "Down must retain data, IP/DNS, NIC and network security."
   }
   assert {
