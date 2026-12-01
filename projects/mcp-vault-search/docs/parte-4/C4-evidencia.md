@@ -22,6 +22,7 @@ sobre el esquema inicializado por Compose.
 Dos muestras de `docker stats`, con los modelos de MCP e importador cargados,
 sumaron 1.24 y 1.39 GiB entre los cinco contenedores. En una muestra el
 importador llegó a 106.21 % de CPU según Docker. Se usó una nota y un vector.
-Estas muestras orientan el ensayo de la VM de 4 GiB. El tamaño máximo y la
-latencia con varias fuentes quedan para una prueba de carga. El verificador
-admite `--warm-queries 5` para medir las consultas semánticas del ensayo.
+Estas muestras orientan el ensayo de la VM de 4 GiB. En la misma fixture, el
+verificador `--warm-queries 5` midió 15.35 s con carga inicial del modelo, y
+359 ms de mediana y 371 ms de máximo en las cinco consultas siguientes.
+La carga y la latencia con varias fuentes quedan para otra medición.
