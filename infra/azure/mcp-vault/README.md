@@ -101,3 +101,4 @@ python bootstrap/test_bootstrap.py
 
 Usar un checkout de prueba para la inicialización sin backend. Los ensayos
 Terraform con proveedor simulado prueban estado y planes con cero y una VM.
+[Evidencia de la ventana en AZ-900](C5-evidencia.md)
