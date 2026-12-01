@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from functools import wraps
 import json
 import logging
 import os
 from pathlib import Path
+from threading import RLock
 from typing import TYPE_CHECKING
 
 from mcp.server import MCPServer
@@ -28,6 +30,7 @@ mcp = MCPServer("mcp-vault-search")
 # Lazy-loaded semantic index and embedder (cached across queries)
 _semantic_index: list[Chunk] | None = None
 _embedder = None
+_semantic_initialization_lock = RLock()
 _semantic_enabled = os.environ.get("VAULT_SEMANTIC") == "1"
 
 
@@ -54,8 +57,18 @@ def _persistent_postgres() -> Iterator[PostgresStore]:
     except ImportError as exc:
         raise ToolError("El backend persistente requiere instalar el extra storage") from exc
 
+    connection_options = {}
+    if os.getenv("VAULT_TRANSPORT", "stdio") == "http":
+        from mcp_vault_search.http import HTTPSettings
+
+        # Startup parameters override DSN defaults before any SQL can acquire a lock.
+        statement_ms = max(1, int(min(HTTPSettings.from_env().timeout_seconds, 30) * 1000))
+        lock_ms = min(statement_ms, 5000)
+        connection_options["options"] = (
+            f"-c statement_timeout={statement_ms} -c lock_timeout={lock_ms}"
+        )
     try:
-        with psycopg.connect(dsn, autocommit=True, connect_timeout=5) as connection:
+        with psycopg.connect(dsn, autocommit=True, connect_timeout=5, **connection_options) as connection:
             connection.read_only = True
             yield PostgresStore(connection)
     except psycopg.Error as exc:
@@ -81,6 +94,15 @@ def configured_root() -> Path:
     return vault_root(os.environ.get("VAULT_PATH", "examples/vault"))
 
 
+def _serialized_initialization(function):
+    @wraps(function)
+    def guarded(*args, **kwargs):
+        with _semantic_initialization_lock:
+            return function(*args, **kwargs)
+    return guarded
+
+
+@_serialized_initialization
 def _get_embedder():
     """Get or create embedder (cached across all queries)."""
     global _embedder
@@ -96,6 +118,7 @@ def _get_embedder():
     return _embedder
 
 
+@_serialized_initialization
 def _ensure_semantic_index():
     """Build semantic index on first use (in-memory only, no persistence)."""
     global _semantic_index
@@ -166,7 +189,21 @@ if _semantic_enabled:
 
 
 def main() -> None:
-    mcp.run(transport="stdio")
+    transport = os.getenv("VAULT_TRANSPORT", "stdio")
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+    elif transport == "http":
+        import uvicorn
+        from mcp_vault_search.http import create_http_app
+
+        uvicorn.run(
+            create_http_app(mcp),
+            host=os.getenv("VAULT_HTTP_HOST", "127.0.0.1"),
+            port=int(os.getenv("VAULT_HTTP_PORT", "8765")),
+            access_log=False,
+        )
+    else:
+        raise ValueError("VAULT_TRANSPORT debe ser stdio o http")
 
 
 if __name__ == "__main__":
