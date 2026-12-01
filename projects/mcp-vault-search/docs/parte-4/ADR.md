@@ -59,3 +59,21 @@ El workflow propuesto vive en `.github/workflows/reingest-codebase.yml` de **`ri
 2. El job hace checkout del SHA del evento y obtiene del árbol Git un manifiesto ordenado con rutas y hashes de los blobs permitidos. Empezar por fuentes Python y documentación Markdown de `projects/` y el `README.md` raíz. El árbol completo permite reconocer eliminaciones. Indexar archivos como datos y enlazar al blob exacto con sus líneas. Los reintentos y las ejecuciones anteriores se validan de nuevo antes de publicar. Para una historia lineal de `master`, el candidato debe pertenecer a la rama y avanzar desde el SHA publicado. Una reescritura de historia requiere conciliación explícita.
 3. Conservar la conexión saliente desde la VM. El job de la rama protegida sube el manifiesto como artefacto y crea un registro de despliegue para la fuente de código con repositorio, workflow, SHA, ID de run e ID y digest del artefacto. El importador de la VM recoge los registros pendientes, verifica origen, ref, ejecución y digest, y reconstruye el manifiesto desde el árbol del mismo SHA antes de escribir en PostgreSQL y Qdrant. La identidad de la VM solo necesita en GitHub leer contenido y artefactos y registrar el resultado del despliegue en ese repositorio. Probar el filtro que descarta solicitudes originadas en PR. [Artefactos de Actions](https://docs.github.com/en/rest/actions/artifacts) · [Estados de despliegue](https://docs.github.com/en/rest/deployments/statuses)
 4. El workflow espera el estado terminal del despliegue con un tiempo máximo y solo informa «indexado» con un recibo del importador que identifique el run, el SHA activo, la generación, las cantidades y la verificación de puntos. Un trabajo superado registra ese estado. Un fallo de publicación o la falta de confirmación dentro del plazo marca el job como fallido. Una prueba de aceptación por MCP debe encontrar el archivo agregado, leer el texto editado con un enlace al SHA y comprobar la ausencia del archivo retirado. El workflow no escribe en el árbol Git. Los recibos quedan fuera del corpus. Con la VM apagada, el workflow puede agotar su espera y registrar falta de confirmación. Al volver a encender, el importador verifica la solicitud vigente. Si expiró el artefacto, se puede relanzar el workflow para el SHA vigente.
+
+
+## ADR C4 � Compose con credenciales distintas y disco expl�cito
+
+`compose.demo.yaml` fija los digests de PostgreSQL, Qdrant y Caddy y construye el
+destino CPU `service`. La �ltima etapa `ready` conserva la interfaz stdio anterior.
+La red de datos es interna; solo Caddy publica HTTPS y solo enruta `/mcp`.
+El importador es un perfil de ejecuci�n puntual con una red de salida independiente.
+MCP usa el rol SQL lector y la clave Qdrant de solo lectura; el importador usa
+credenciales distintas de escritura sin facultad de DDL. Los secretos son archivos
+externos a Git y se cargan dentro del proceso, sin incluir passwords en Compose.
+El rol SQL lector conserva los bloqueos consultivos necesarios del contrato C1/C2.
+
+Los bind mounts bajo `GUILDIT_DATA_ROOT` obligan a elegir la ubicaci�n de los datos.
+En Azure esa ra�z ser� un disco administrado que sobreviva a cero VMs, no el disco
+del SO ni un volumen an�nimo. La retenci�n efectiva queda por demostrar en C5.
+Caddy tiene configuraciones separadas: CA interna local y ACME por dominio p�blico.
+Ver [ABI y operaci�n de Compose](../../docker/README.md).

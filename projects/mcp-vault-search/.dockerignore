@@ -10,3 +10,5 @@
 !src/
 !src/mcp_vault_search/
 !src/mcp_vault_search/*.py
+
+!docker/runtime.py

@@ -51,7 +51,7 @@ RUN --mount=type=cache,id=guildit-mcp-minilm,target=/root/.cache/huggingface,sha
     /app/.venv/bin/python docker/bundle_model.py
 COPY docker/APACHE-2.0.txt /opt/huggingface/APACHE-2.0.txt
 
-FROM runtime AS ready
+FROM runtime AS bundled
 COPY --from=model /opt/huggingface /opt/huggingface
 ENV HF_HOME=/opt/huggingface \
     HF_HUB_OFFLINE=1 \
@@ -59,3 +59,16 @@ ENV HF_HOME=/opt/huggingface \
     VAULT_SEMANTIC=1 \
     OMP_NUM_THREADS=2 \
     MKL_NUM_THREADS=2
+
+# Service target shares the CPU dependencies and baked-in offline MiniLM cache.
+FROM bundled AS service
+USER root
+RUN apt-get update && apt-get install --yes --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+USER app
+COPY docker/runtime.py /app/docker/runtime.py
+ENTRYPOINT ["python", "/app/docker/runtime.py"]
+CMD ["mcp-vault-search"]
+
+# Keep docker build's historical default as the stdio-ready image.
+FROM bundled AS ready
