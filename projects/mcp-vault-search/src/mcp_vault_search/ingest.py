@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import closing
 from dataclasses import asdict, dataclass
 import hashlib
@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import stat
+import sys
 from typing import TYPE_CHECKING
 import unicodedata
 import uuid
@@ -149,8 +150,14 @@ def import_snapshot(
     embedder: Embedder,
     *,
     allow_empty: bool = False,
+    before_publish: Callable[[], None] | None = None,
 ) -> ImportResult:
-    """Publish a fully validated immutable input through the vault's storage path."""
+    """Publish an immutable input through the vault's storage path.
+
+    An optional authority check runs under the source lock immediately before
+    activation, and before acknowledging an already active snapshot on replay.
+    Raising from the check preserves the active generation.
+    """
     _validate_source(snapshot.source)
     if not snapshot.revision or not snapshot.extractor:
         raise ValueError("Immutable snapshots require a revision and extractor")
@@ -193,6 +200,7 @@ def import_snapshot(
             embedder,
             source_revision=snapshot.revision,
             extractor=snapshot.extractor,
+            before_publish=before_publish,
         )
 
 
@@ -205,6 +213,7 @@ def _publish_locked(
     *,
     source_revision: str | None = None,
     extractor: str | None = None,
+    before_publish: Callable[[], None] | None = None,
 ) -> ImportResult:
     from .storage import Fragment
 
@@ -281,6 +290,8 @@ def _publish_locked(
             and postgres.documents(source, active) == documents
             and observed == expected
         ):
+            if before_publish is not None:
+                before_publish()
             _cleanup(source, postgres, qdrant)
             return ImportResult(
                 source,
@@ -353,6 +364,8 @@ def _publish_locked(
         for key in points
     ):
         raise ValueError("Qdrant verification failed")
+    if before_publish is not None:
+        before_publish()
     postgres.activate(source, generation, active)
     _cleanup(source, postgres, qdrant)
     reused = sum(f.text in reusable for f in fragments)
@@ -386,27 +399,62 @@ def main(argv: list[str] | None = None) -> None:
     )
     codebase.add_argument("--manifest-only", action="store_true")
     codebase.add_argument("--allow-empty", action="store_true")
+    deployments = commands.add_parser("codebase-deployments")
+    tokens = deployments.add_mutually_exclusive_group(required=True)
+    tokens.add_argument("--token-file", type=Path)
+    tokens.add_argument("--token-stdin", action="store_true")
+    deployments.add_argument("--max-deployments", type=int, default=20)
     args = parser.parse_args(argv)
     try:
         snapshot = None
+        deployment_api = None
+        if args.command == "codebase-deployments":
+            from .codebase_deployment import GitHubClient
+
+            if not 1 <= args.max_deployments <= 100:
+                raise ValueError("max-deployments must be between 1 and 100")
+            if args.token_file:
+                info = args.token_file.lstat()
+                if not stat.S_ISREG(info.st_mode) or (
+                    os.name != "nt" and info.st_mode & 0o077
+                ):
+                    raise ValueError("GitHub token requires a private regular file")
+                with args.token_file.open(encoding="utf-8") as handle:
+                    token = handle.read(16385)
+            else:
+                token = sys.stdin.read(16385)
+            if len(token) > 16384:
+                raise ValueError("GitHub token input exceeds size limit")
+            deployment_api = GitHubClient(token.strip())
         if args.command == "wikipedia":
             from .wikipedia import load_wikipedia
 
             snapshot = load_wikipedia(args.language, args.snapshot)
         elif args.command == "codebase":
-            from .codebase import load_codebase
+            from .codebase import load_codebase, manifest_bytes
 
             snapshot = load_codebase(args.repo, args.sha)
             if args.manifest_only:
-                print(json.dumps(snapshot.manifest, sort_keys=True, ensure_ascii=False))
+                sys.stdout.buffer.write(manifest_bytes(snapshot))
                 return
 
         import psycopg
         from qdrant_client import QdrantClient
-        from sentence_transformers import SentenceTransformer
         from .storage import PostgresStore, QdrantStore
 
-        model = SentenceTransformer(MODEL_NAME, revision=MODEL_REVISION, device="cpu")
+        def load_model():
+            from sentence_transformers import SentenceTransformer
+
+            return SentenceTransformer(
+                MODEL_NAME, revision=MODEL_REVISION, device="cpu"
+            )
+
+        if deployment_api is not None:
+            from .codebase_deployment import LazyEmbedder
+
+            model = LazyEmbedder(load_model)
+        else:
+            model = load_model()
         with psycopg.connect(
             os.environ["GUILDIT_POSTGRES_DSN"], autocommit=True
         ) as connection:
@@ -422,7 +470,21 @@ def main(argv: list[str] | None = None) -> None:
                     client,
                     os.getenv("GUILDIT_QDRANT_COLLECTION", "vault_chunks_minilm_v1"),
                 )
-                if snapshot is None:
+                if deployment_api is not None:
+                    from .codebase_deployment import consume_deployments
+
+                    outcomes = consume_deployments(
+                        deployment_api,
+                        postgres,
+                        qdrant,
+                        model,
+                        max_deployments=args.max_deployments,
+                    )
+                    print(json.dumps({"deployments": outcomes}))
+                    if any(item["state"] == "retry" for item in outcomes):
+                        parser.exit(1, "Deployment requests remain retryable\n")
+                    return
+                elif snapshot is None:
                     result = import_vault(
                         args.path,
                         args.source,

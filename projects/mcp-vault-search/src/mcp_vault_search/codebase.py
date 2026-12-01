@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -34,6 +35,11 @@ _PRIVATE = {
     "backups",
     "personal",
 }
+
+
+def manifest_bytes(snapshot: SourceSnapshot) -> bytes:
+    """Encode the manifest with stable UTF-8 bytes and one LF."""
+    return (json.dumps(snapshot.manifest, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def _git(repo: Path, *args: str) -> bytes:
