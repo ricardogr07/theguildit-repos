@@ -69,7 +69,7 @@ class CodebaseTests(unittest.TestCase):
         self.write("projects/.hidden/a.md", "hidden")
         self.write("projects/private/a.md", "private")
         self.write("projects/demo/credentials.md", "private")
-        self.write("projects/demo/nul.md", "a\0b")
+        self.write("projects/demo/contains-nul.md", "a\0b")
         (self.repo / "projects/demo/bytes.py").write_bytes(b"\xff")
         sha = self.commit()
         blob = self.git("rev-parse", f"{sha}:projects/demo/a.py")
