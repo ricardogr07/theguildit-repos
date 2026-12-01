@@ -135,9 +135,15 @@ def azure(*args: str, **kwargs) -> str:
 
 
 def check_quota(usage: list[dict], vm_size: str) -> None:
-    remaining = {item["name"]["value"].lower(): item["limit"] - item["currentValue"]
-                 for item in usage}
-    if min(remaining.get("cores", 0), remaining.get(QUOTA_FAMILIES[vm_size], 0)) < 2:
+    required = {"cores", QUOTA_FAMILIES[vm_size]}
+    try:
+        remaining = {
+            item["name"]["value"].lower(): int(item["limit"]) - int(item["currentValue"])
+            for item in usage if item["name"]["value"].lower() in required
+        }
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Azure did not provide valid East US vCPU quotas") from exc
+    if any(remaining.get(counter, 0) < 2 for counter in required):
         raise ValueError(f"AZ-900 needs two available East US vCPUs for {vm_size}")
 
 

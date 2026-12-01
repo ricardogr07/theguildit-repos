@@ -23,9 +23,10 @@ def up_plan():
 class DemoOperatorTest(unittest.TestCase):
     def test_quota_requires_both_regional_and_family_capacity(self):
         quota = [
-            {"name": {"value": "cores"}, "limit": 10, "currentValue": 8},
-            {"name": {"value": "standardDASv4Family"}, "limit": 10, "currentValue": 0},
+            {"name": {"value": "cores"}, "limit": "10", "currentValue": "8"},
+            {"name": {"value": "standardDASv4Family"}, "limit": 10, "currentValue": "0"},
             {"name": {"value": "standardBasv2Family"}, "limit": 0, "currentValue": 0},
+            {"name": {"value": "unrelated"}, "limit": "unlimited", "currentValue": "n/a"},
         ]
         check_quota(quota, "Standard_D2as_v4")
         with self.assertRaises(ValueError):
