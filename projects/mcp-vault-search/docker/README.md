@@ -74,14 +74,15 @@ en almacenamiento privado con la misma protección que los documentos indexados.
 
 ```sh
 docker compose -f compose.demo.yaml exec -T db \
-  pg_dump -Fc --no-owner --no-acl -U guildit_admin -d guildit -f /tmp/vault.dump
+  pg_dump --data-only -Fc --no-owner --no-acl -U guildit_admin -d guildit -f /tmp/vault.dump
 docker compose -f compose.demo.yaml cp db:/tmp/vault.dump ./vault.dump
 ```
 
 En el destino, configurar secretos y un `GUILDIT_DATA_ROOT` nuevo y vacío.
 Elegir un nombre Compose distinto si ambos proyectos corren en el mismo host.
-Iniciar solo PostgreSQL y Qdrant. Compose crea el esquema y los roles, así que
-`pg_restore` carga únicamente datos en una transacción. Mantener MCP detenido
+Iniciar solo PostgreSQL y Qdrant. Compose crea el esquema y los roles; el dump
+de datos ordena las tablas según sus claves foráneas. `pg_restore` conserva
+las restricciones y carga los datos en una transacción. Mantener MCP detenido
 hasta terminar la reconstrucción y conservar la copia hasta comparar resultados.
 
 ```sh

@@ -14,7 +14,9 @@ import json
 import os
 from pathlib import Path
 import ssl
+from statistics import median
 import subprocess
+from time import perf_counter
 from urllib.parse import urlsplit
 
 import httpx2
@@ -60,18 +62,31 @@ async def verify(args) -> dict:
                 require(all(tool.annotations and tool.annotations.read_only_hint for tool in tools),
                         "All tools must advertise read-only behavior")
                 literal = json.loads(await call(session, "search_notes", query="PostgreSQL"))
-                semantic = json.loads(await call(session, "search_semantic",
-                    query="¿Dónde se guardan los vectores?", limit=5))
+                query = {"query": "¿Dónde se guardan los vectores?", "limit": 5}
+                started = perf_counter()
+                semantic = json.loads(await call(session, "search_semantic", **query))
+                first_ms = (perf_counter() - started) * 1000
                 note = await call(session, "read_note", path="demo.md")
                 require(any(row["path"] == "demo.md" for row in literal),
                         "Imported corpus did not match literal query")
                 require(bool(semantic) and semantic[0]["path"] == "demo.md",
                         "Imported corpus semantic ranking differs from the reference")
                 require(bool(note.strip()), "Imported note is empty")
+                times = []
+                for _ in range(args.warm_queries):
+                    started = perf_counter()
+                    warm = json.loads(await call(session, "search_semantic", **query))
+                    times.append((perf_counter() - started) * 1000)
+                    require(warm[0]["path"] == "demo.md", "Warm semantic result differs")
     report = {"tls_verified": True, "sdk_initialize": True,
               "tools": sorted(tool.name for tool in tools), "tool_calls": 3,
               "absent_token": 401, "invalid_token": 401, "rejected_origin": 403,
               "literal_matches": len(literal), "semantic_first": semantic[0]["path"]}
+    if times:
+        report["semantic_ms"] = {
+            "first": round(first_ms, 1), "warm_median": round(median(times), 1),
+            "warm_max": round(max(times), 1), "warm_samples": len(times),
+        }
     if args.tokens_file:
         original = args.tokens_file.read_bytes()
         identities = json.loads(original)
@@ -160,6 +175,8 @@ def main() -> None:
                         help="Exhaust first token and prove second remains available; global quota must exceed this")
     parser.add_argument("--second-token-env", default="GUILDIT_DEMO_SECOND_TOKEN")
     parser.add_argument("--compose-project", help="Check private host ports in this disposable project")
+    parser.add_argument("--warm-queries", type=int, choices=range(1, 11), default=0,
+                        help="Measure up to ten warmed semantic queries following the first query")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = asyncio.run(asyncio.wait_for(verify(args), timeout=300))

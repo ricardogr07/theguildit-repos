@@ -61,19 +61,19 @@ El workflow propuesto vive en `.github/workflows/reingest-codebase.yml` de **`ri
 4. El workflow espera el estado terminal del despliegue con un tiempo máximo y solo informa «indexado» con un recibo del importador que identifique el run, el SHA activo, la generación, las cantidades y la verificación de puntos. Un trabajo superado registra ese estado. Un fallo de publicación o la falta de confirmación dentro del plazo marca el job como fallido. Una prueba de aceptación por MCP debe encontrar el archivo agregado, leer el texto editado con un enlace al SHA y comprobar la ausencia del archivo retirado. El workflow no escribe en el árbol Git. Los recibos quedan fuera del corpus. Con la VM apagada, el workflow puede agotar su espera y registrar falta de confirmación. Al volver a encender, el importador verifica la solicitud vigente. Si expiró el artefacto, se puede relanzar el workflow para el SHA vigente.
 
 
-## ADR C4 � Compose con credenciales distintas y disco expl�cito
+## ADR C4 · Compose con credenciales distintas y disco explícito
 
 `compose.demo.yaml` fija los digests de PostgreSQL, Qdrant y Caddy y construye el
-destino CPU `service`. La �ltima etapa `ready` conserva la interfaz stdio anterior.
+destino CPU `service`. La última etapa `ready` conserva la interfaz stdio anterior.
 La red de datos es interna; solo Caddy publica HTTPS y solo enruta `/mcp`.
-El importador es un perfil de ejecuci�n puntual con una red de salida independiente.
+El importador es un perfil de ejecución puntual con una red de salida independiente.
 MCP usa el rol SQL lector y la clave Qdrant de solo lectura; el importador usa
 credenciales distintas de escritura sin facultad de DDL. Los secretos son archivos
 externos a Git y se cargan dentro del proceso, sin incluir passwords en Compose.
 El rol SQL lector conserva los bloqueos consultivos necesarios del contrato C1/C2.
 
-Los bind mounts bajo `GUILDIT_DATA_ROOT` obligan a elegir la ubicaci�n de los datos.
-En Azure esa ra�z ser� un disco administrado que sobreviva a cero VMs, no el disco
-del SO ni un volumen an�nimo. La retenci�n efectiva queda por demostrar en C5.
-Caddy tiene configuraciones separadas: CA interna local y ACME por dominio p�blico.
-Ver [ABI y operaci�n de Compose](../../docker/README.md).
+Los bind mounts bajo `GUILDIT_DATA_ROOT` obligan a elegir la ubicación de los datos.
+En Azure esa raíz será un disco administrado que sobreviva a cero VMs, no el disco
+del SO ni un volumen anónimo. La retención efectiva queda por demostrar en C5.
+Caddy tiene configuraciones separadas: CA interna local y ACME por dominio público.
+Ver [ABI y operación de Compose](../../docker/README.md).
