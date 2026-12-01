@@ -38,7 +38,8 @@ class DemoOperatorTest(unittest.TestCase):
     def test_window_accepts_one_daily_hour_without_midnight_overflow(self):
         self.assertEqual(check_window("0300", datetime(2026, 12, 1, 2, 5, tzinfo=timezone.utc)), 55)
         self.assertEqual(check_window("0030", datetime(2026, 12, 1, 23, 35, tzinfo=timezone.utc)), 55)
-        for hour, minute in [(1, 59), (2, 16), (3, 0)]:
+        self.assertEqual(check_window("0300", datetime(2026, 12, 1, 2, 20, tzinfo=timezone.utc)), 40)
+        for hour, minute in [(1, 59), (2, 21), (3, 0)]:
             with self.assertRaises(ValueError):
                 check_window("0300", datetime(2026, 12, 1, hour, minute, tzinfo=timezone.utc))
 

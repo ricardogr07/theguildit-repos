@@ -42,8 +42,8 @@ def check_window(shutdown: str, now: datetime) -> int:
         raise ValueError("Use a valid HHmm UTC shutdown time")
     utc = now.astimezone(timezone.utc)
     minutes = (int(shutdown[:2]) * 60 + int(shutdown[2:]) - (utc.hour * 60 + utc.minute)) % 1440
-    if not 45 <= minutes <= 60:
-        raise ValueError("Start the demo 45 to 60 minutes before its fixed UTC shutdown")
+    if not 40 <= minutes <= 60:
+        raise ValueError("Start the demo 40 to 60 minutes before its fixed UTC shutdown")
     return minutes
 
 

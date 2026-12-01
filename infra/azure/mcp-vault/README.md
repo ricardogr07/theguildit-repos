@@ -31,7 +31,7 @@ para esta suscripción. La opción `vm_size` admite `Standard_B2als_v2` cuando
 haya cuota de esa familia. [Cuotas por familia de VM](https://learn.microsoft.com/en-us/azure/virtual-machines/quotas)
 
 `up` abre una ventana de hasta una hora al día. Configurar una hora fija
-`shutdown_utc` en UTC y arrancar entre 60 y 45 minutos antes. El apagado diario
+`shutdown_utc` en UTC y arrancar entre 60 y 40 minutos antes. El apagado diario
 queda en Azure y desasigna el cómputo aunque se cierre la terminal. Después del
 apagado automático ejecutar `down` para retirar la VM y su disco de SO. Conservar
 la hora de apagado a lo largo del mes para mantener la proyección. La prueba
