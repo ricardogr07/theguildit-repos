@@ -1,0 +1,13 @@
+[Unit]
+Description=Apply verified codebase deployments to the Guild IT demo
+After=docker.service network-online.target
+Requires=docker.service
+ConditionPathIsMountPoint=/srv/guildit-demo
+
+[Service]
+Type=oneshot
+EnvironmentFile=/srv/guildit-demo/secrets/github-app.env
+WorkingDirectory=/opt/guildit-demo/current/projects/mcp-vault-search
+ExecStart=/usr/bin/python3 scripts/poll_codebase_deployments.py
+TimeoutStartSec=12min
+UMask=0077
