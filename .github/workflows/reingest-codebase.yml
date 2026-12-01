@@ -1,0 +1,70 @@
+name: Request codebase ingestion
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+  deployments: write
+
+# Keep the waiting run alive so each created request can receive its receipt.
+# The consumer independently prevents an older SHA from replacing master.
+concurrency:
+  group: mcp-codebase-ingest-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  request-ingestion:
+    if: >-
+      github.repository == 'ricardogr07/theguildit-repos' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.MCP_CODEBASE_PUSH_ENABLED == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: projects/mcp-vault-search
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      MCP_CODEBASE_PUSH_ENABLED: ${{ vars.MCP_CODEBASE_PUSH_ENABLED }}
+    steps:
+      - name: Checkout exact event SHA
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Install pinned uv and Python
+        uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0.1
+        with:
+          version: '0.10.4'
+          python-version: '3.11.11'
+          enable-cache: false
+      - name: Validate request context
+        run: uv run --locked --python 3.11.11 python scripts/request_codebase_ingest.py --validate-only
+      - name: Emit C3 manifest as UTF-8
+        env:
+          EVENT_SHA: ${{ github.sha }}
+        run: >-
+          uv run --locked --python 3.11.11 python -m mcp_vault_search.ingest
+          codebase "$GITHUB_WORKSPACE" --sha "$EVENT_SHA" --manifest-only
+          > codebase-manifest.json
+      - name: Upload immutable manifest for this attempt
+        id: manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mcp-codebase-manifest-${{ github.run_attempt }}
+          path: projects/mcp-vault-search/codebase-manifest.json
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 7
+      - name: Request deployment and await publication
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.manifest.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.manifest.outputs.artifact-digest }}
+        run: uv run --locked --python 3.11.11 python scripts/request_codebase_ingest.py --manifest codebase-manifest.json
