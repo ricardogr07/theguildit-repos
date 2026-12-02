@@ -103,6 +103,39 @@ uv run --locked --extra semantic --python 3.11 python verify_g2_baseline.py --ou
 
 Los resultados generados se ignoran en Git para evitar confundir datos de una corrida local con el histórico. La corrida G2 validada en CI, su artefacto, hashes y Definition of Done están enlazados en [docs/gates/G2/G2_DOD_REPORT.md](docs/gates/G2/G2_DOD_REPORT.md). El artefacto de GitHub Actions se conserva durante 90 días.
 
+## Evidencia y mantenimiento
+
+La implementación vigente divide los fragmentos según el límite del modelo, incluidos los tokens especiales. Las regresiones de preservación de texto, líneas y límites viven en [tests/test_semantic.py](tests/test_semantic.py) y [tests/test_g1_validation.py](tests/test_g1_validation.py). La prueba del proceso MCP con un modelo simulado vive en [tests/test_server.py](tests/test_server.py).
+
+| Recorrido | Evidencia y comandos |
+| --- | --- |
+| Procedencia y corrección G0–G1 | [Manifest del corpus](docs/gates/G0/BASELINE_MANIFEST.json), [matriz de regresiones](docs/gates/G1/G1_TEST_MATRIX.md) |
+| Modelo real y recuperación G2–G4 | [Baseline G2](docs/gates/G2/G2_DOD_REPORT.md), [evaluación y holdout](evaluation/README.md), [protocolo G4](evaluation/G4_PROTOCOL.md) |
+| Revisión y guardia de release G5–G6 | [Revisión adversarial](docs/gates/G5/G5_ADVERSARIAL_REVIEW.md), [manifest bloqueado](docs/gates/G6/RELEASE_MANIFEST.json). El bloqueo histórico no acredita una aprobación actual. |
+| Imagen y notebooks | [Checkpoint Docker](docs/tutorial-3-checkpoint.md), [notebooks y límites de validación](notebooks/README.md) |
+| Persistencia y despliegue C0–C6 | [Plan de parte 4](docs/parte-4/PLAN.md), [C0](docs/parte-4/C0-baseline.md), [C1](docs/parte-4/C1-evidencia.md), [C2](docs/parte-4/C2-evidencia.md), [C3](docs/parte-4/C3-evidencia.md), [C4](docs/parte-4/C4-evidencia.md), [C5](../../infra/azure/mcp-vault/C5-evidencia.md), [reingesta C6](docs/parte-4/C6-reingesta.md) |
+
+Los informes de gates describen sus revisiones históricas. Los comandos de operación y sus requisitos siguen en los README y documentos de cada recorrido.
+
+### Material histórico retirado
+
+La revisión [`49d3512025e0e49d2274ca4df9f3e10e8caa669d`](https://github.com/ricardogr07/theguildit-repos/tree/49d3512025e0e49d2274ca4df9f3e10e8caa669d/projects/mcp-vault-search) conserva los originales completos de los siguientes archivos.
+
+| Ruta relativa al proyecto en esa revisión | Motivo del retiro |
+| --- | --- |
+| `test_semantic_mock.py` | Script manual sin assertions que usa una firma antigua de `build_index`. Las regresiones vigentes están en la suite enlazada arriba. |
+| `examples/vault/.index.json` y `examples/vault/.index_test.json` | Índices generados antiguos. El servidor local actual construye el índice en memoria y no lee estos archivos. El manifest G0 conserva su exclusión histórica del corpus Markdown. |
+| `TOKEN_SPLITTING_IMPLEMENTATION.md` | Nota de implementación histórica. El código y las regresiones enlazadas arriba describen y comprueban la división vigente. |
+| `EVALUATION_TOKEN_LIMIT_FIXES.md` | Nota de una etapa previa de validación. Se conservan sus corridas `evaluate_semantic_results_baseline.json`, `evaluate_semantic_results_token_512.json` y `evaluate_semantic_results_token_128_validated.json`, junto al [análisis histórico del corpus](CORPUS_ANALYSIS.md). |
+
+Para consultar cualquiera de esos originales sin restaurarlo en el checkout, ejecutar desde la raíz del repositorio, sustituyendo la ruta por la de la tabla.
+
+```powershell
+git show 49d3512025e0e49d2274ca4df9f3e10e8caa669d:projects/mcp-vault-search/test_semantic_mock.py
+```
+
+Los JSON de evaluación histórica se mantienen completos, incluidos los fallos y los criterios de cada corrida. La retirada de notas explicativas no convierte esas mediciones en resultados del código actual.
+
 ## Claude Desktop
 
 Ejemplo para Windows:
