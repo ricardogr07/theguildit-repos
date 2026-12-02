@@ -123,57 +123,70 @@ def note_chunks(root: Path, max_chars: int = 1_000, tokenizer=None, max_seq_leng
             logger.warning("Se omite nota %s: %s", relative_path, exc)
             continue
 
-        note_hash = _compute_content_hash(content)
-        line_starts = []
-        paragraphs = []
-        paragraph_start = None
-        offset = 0
-        for line in content.splitlines(keepends=True):
-            line_starts.append(offset)
-            if line.strip():
-                if paragraph_start is None:
-                    paragraph_start = offset
-            elif paragraph_start is not None:
-                paragraphs.append((paragraph_start, offset))
-                paragraph_start = None
-            offset += len(line)
-        if paragraph_start is not None:
-            paragraphs.append((paragraph_start, len(content)))
+        chunks.extend(content_chunks(relative_path, content, max_chars, tokenizer, max_seq_length))
+    return chunks
 
-        spans = []
-        chunk_start = None
-        chunk_end = 0
-        for start, end in paragraphs:
-            position = start
-            for paragraph_piece in _split_paragraph(content[start:end], max_chars):
-                pieces = [paragraph_piece]
-                if tokenizer is not None:
-                    pieces = _split_by_tokens(paragraph_piece, tokenizer, max_seq_length)
-                for piece in pieces:
-                    piece_end = position + len(piece)
-                    if chunk_start is not None:
-                        candidate = content[chunk_start:piece_end]
-                        fits = len(candidate) <= max_chars
-                        if tokenizer is not None:
-                            fits = fits and len(tokenizer.encode(candidate)) <= max_seq_length
-                        if not fits:
-                            spans.append((chunk_start, chunk_end))
-                            chunk_start = None
-                    if chunk_start is None:
-                        chunk_start = position
-                    chunk_end = piece_end
-                    position = piece_end
-        if chunk_start is not None:
-            spans.append((chunk_start, chunk_end))
 
-        for start, end in spans:
-            chunks.append((
-                relative_path,
-                content[start:end],
-                bisect_right(line_starts, start),
-                bisect_right(line_starts, end - 1),
-                note_hash,
-            ))
+def content_chunks(
+    relative_path: str,
+    content: str,
+    max_chars: int = 1_000,
+    tokenizer=None,
+    max_seq_length: int = 128,
+) -> list[tuple[str, str, int, int, str]]:
+    """Chunk captured content using the local index source-slice rules."""
+    chunks = []
+    note_hash = _compute_content_hash(content)
+    line_starts = []
+    paragraphs = []
+    paragraph_start = None
+    offset = 0
+    for line in content.splitlines(keepends=True):
+        line_starts.append(offset)
+        if line.strip():
+            if paragraph_start is None:
+                paragraph_start = offset
+        elif paragraph_start is not None:
+            paragraphs.append((paragraph_start, offset))
+            paragraph_start = None
+        offset += len(line)
+    if paragraph_start is not None:
+        paragraphs.append((paragraph_start, len(content)))
+
+    spans = []
+    chunk_start = None
+    chunk_end = 0
+    for start, end in paragraphs:
+        position = start
+        for paragraph_piece in _split_paragraph(content[start:end], max_chars):
+            pieces = [paragraph_piece]
+            if tokenizer is not None:
+                pieces = _split_by_tokens(paragraph_piece, tokenizer, max_seq_length)
+            for piece in pieces:
+                piece_end = position + len(piece)
+                if chunk_start is not None:
+                    candidate = content[chunk_start:piece_end]
+                    fits = len(candidate) <= max_chars
+                    if tokenizer is not None:
+                        fits = fits and len(tokenizer.encode(candidate)) <= max_seq_length
+                    if not fits:
+                        spans.append((chunk_start, chunk_end))
+                        chunk_start = None
+                if chunk_start is None:
+                    chunk_start = position
+                chunk_end = piece_end
+                position = piece_end
+    if chunk_start is not None:
+        spans.append((chunk_start, chunk_end))
+
+    for start, end in spans:
+        chunks.append((
+            relative_path,
+            content[start:end],
+            bisect_right(line_starts, start),
+            bisect_right(line_starts, end - 1),
+            note_hash,
+        ))
     return chunks
 
 

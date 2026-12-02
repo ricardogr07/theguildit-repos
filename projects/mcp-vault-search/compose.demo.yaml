@@ -1,0 +1,131 @@
+name: guildit-demo
+x-application: &application
+  image: guildit-mcp-service:local
+  build:
+    context: .
+    target: service
+  platform: linux/amd64
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  networks: [data]
+  depends_on:
+    db:
+      condition: service_healthy
+    qdrant:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:16.14-bookworm@sha256:64154d0babcb1741988719e703419af0382b19953706149f9872fbd0f438efa8
+    environment:
+      POSTGRES_DB: guildit
+      POSTGRES_USER: guildit_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_admin_password, db_reader_password, db_writer_password]
+    volumes:
+      - ${GUILDIT_DATA_ROOT:?Set persistent disk directory}/postgres:/var/lib/postgresql/data
+      - ./sql/001_storage.sql:/docker-entrypoint-initdb.d/001_storage.sql:ro
+      - ./docker/002_roles.sh:/docker-entrypoint-initdb.d/002_roles.sh:ro
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U guildit_admin -d guildit]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  qdrant:
+    image: qdrant/qdrant:v1.20.1@sha256:d18c8e5061be3eaea2f53fbee1f0bf0382dc59cbb9b7112e41ffcc937ec14220
+    entrypoint: [/bin/sh, /opt/guildit/qdrant-entrypoint.sh]
+    secrets: [qdrant_reader_key, qdrant_writer_key]
+    volumes:
+      - ${GUILDIT_DATA_ROOT}/qdrant:/qdrant/storage
+      - ./docker/qdrant-entrypoint.sh:/opt/guildit/qdrant-entrypoint.sh:ro
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333; printf \"GET /readyz HTTP/1.0\\r\\n\\r\\n\" >&3; head -1 <&3 | grep -q 200'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mcp:
+    <<: *application
+    environment:
+      VAULT_BACKEND: persistent
+      VAULT_SEMANTIC: '1'
+      VAULT_TRANSPORT: http
+      VAULT_HTTP_HOST: 0.0.0.0
+      VAULT_HTTP_PORT: '8765'
+      VAULT_HTTP_PER_TOKEN_RPM: ${VAULT_HTTP_PER_TOKEN_RPM:-60}
+      VAULT_HTTP_GLOBAL_RPM: ${VAULT_HTTP_GLOBAL_RPM:-120}
+      VAULT_HTTP_SEMANTIC_CONCURRENCY: ${VAULT_HTTP_SEMANTIC_CONCURRENCY:-1}
+      VAULT_HTTP_MAX_IN_FLIGHT: ${VAULT_HTTP_MAX_IN_FLIGHT:-8}
+      VAULT_HTTP_MAX_BODY_BYTES: ${VAULT_HTTP_MAX_BODY_BYTES:-65536}
+      VAULT_HTTP_TIMEOUT_SECONDS: ${VAULT_HTTP_TIMEOUT_SECONDS:-30}
+      VAULT_HTTP_ALLOWED_ORIGINS: ${VAULT_HTTP_ALLOWED_ORIGINS:-https://localhost}
+      GUILDIT_MCP_TOKENS_FILE: /run/secrets/mcp_tokens
+      GUILDIT_DATABASE_ROLE: reader
+      GUILDIT_DATABASE_PASSWORD_FILE: /run/secrets/db_reader_password
+      GUILDIT_QDRANT_API_KEY_FILE: /run/secrets/qdrant_reader_key
+      GUILDIT_QDRANT_URL: http://qdrant:6333
+    secrets: [db_reader_password, qdrant_reader_key, mcp_tokens]
+    networks: [data, edge]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  importer:
+    <<: *application
+    profiles: [tools]
+    networks: [data, import_egress]
+    restart: 'no'
+    command: [python, -m, mcp_vault_search.ingest, vault, /vault]
+    environment:
+      GUILDIT_DATABASE_ROLE: writer
+      GUILDIT_DATABASE_PASSWORD_FILE: /run/secrets/db_writer_password
+      GUILDIT_QDRANT_API_KEY_FILE: /run/secrets/qdrant_writer_key
+      GUILDIT_QDRANT_URL: http://qdrant:6333
+    secrets: [db_writer_password, qdrant_writer_key]
+    volumes:
+      - ${GUILDIT_VAULT_PATH:-./docker/fixtures/vault}:/vault:ro
+      - ${GUILDIT_IMPORT_ROOT:-./docker/fixtures}:/imports:ro
+  caddy:
+    image: caddy:2.11.2-alpine@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d
+    environment:
+      GUILDIT_DOMAIN: ${GUILDIT_DOMAIN:-localhost}
+      GUILDIT_ACME_EMAIL: ${GUILDIT_ACME_EMAIL:-}
+    ports:
+      - "${GUILDIT_HTTPS_BIND:-127.0.0.1}:${GUILDIT_HTTPS_PORT:-0}:443"
+    volumes:
+      - ${GUILDIT_CADDYFILE:-./docker/Caddyfile.local}:/etc/caddy/Caddyfile:ro
+      - ${GUILDIT_DATA_ROOT}/caddy-data:/data
+      - ${GUILDIT_DATA_ROOT}/caddy-config:/config
+    networks: [edge]
+    depends_on:
+      mcp:
+        condition: service_healthy
+    restart: unless-stopped
+networks:
+  data:
+    internal: true
+  edge:
+  import_egress:
+secrets:
+  db_admin_password:
+    file: ${GUILDIT_SECRETS_DIR:?Set private secrets directory}/db_admin_password
+  db_reader_password:
+    file: ${GUILDIT_SECRETS_DIR}/db_reader_password
+  db_writer_password:
+    file: ${GUILDIT_SECRETS_DIR}/db_writer_password
+  qdrant_reader_key:
+    file: ${GUILDIT_SECRETS_DIR}/qdrant_reader_key
+  qdrant_writer_key:
+    file: ${GUILDIT_SECRETS_DIR}/qdrant_writer_key
+  mcp_tokens:
+    file: ${GUILDIT_SECRETS_DIR}/mcp_tokens.json

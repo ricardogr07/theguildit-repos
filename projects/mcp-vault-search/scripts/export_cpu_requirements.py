@@ -29,6 +29,7 @@ def main() -> None:
     })
     command = [
         "uv", "export", "--locked", "--extra", "semantic", "--no-dev",
+        "--extra", "storage", "--extra", "wikipedia",
         "--no-emit-project", "--no-annotate", "--no-header",
     ]
     for package in excluded:

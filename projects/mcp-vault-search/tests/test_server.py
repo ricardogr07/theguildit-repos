@@ -23,6 +23,7 @@ class ServerTest(TestCase):
         environment = dict(os.environ)
         environment.pop("PYTHONPATH", None)
         environment.pop("VAULT_SEMANTIC", None)
+        environment.pop("VAULT_BACKEND", None)
         environment["VAULT_PATH"] = str(root)
         parameters = StdioServerParameters(command=executable, args=[], env=environment)
         async with stdio_client(parameters) as (reader, writer):
@@ -48,6 +49,33 @@ class ServerTest(TestCase):
                     self.assertTrue(result.is_error, (name, arguments))
                     self.assertIn(message, result.content[0].text)
                 # Tool errors must leave the session usable.
+                self.assertEqual(len((await client.list_tools()).tools), 2)
+
+    def test_persistent_mode_diagnoses_missing_dsn_without_opening_a_vault(self):
+        executable = shutil.which("mcp-vault-search")
+        self.assertIsNotNone(executable)
+        with TemporaryDirectory() as temp:
+            asyncio.run(
+                asyncio.wait_for(
+                    self.check_persistent_configuration(executable, Path(temp) / "absent"),
+                    timeout=30,
+                )
+            )
+
+    async def check_persistent_configuration(self, executable, absent):
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        environment.pop("GUILDIT_POSTGRES_DSN", None)
+        environment.pop("VAULT_SEMANTIC", None)
+        environment.update(VAULT_BACKEND="persistent", VAULT_PATH=str(absent))
+        parameters = StdioServerParameters(command=executable, args=[], env=environment)
+        async with stdio_client(parameters) as (reader, writer):
+            async with ClientSession(reader, writer) as client:
+                await client.initialize()
+                result = await client.call_tool("read_note", {"path": "mcp.md"})
+                self.assertTrue(result.is_error)
+                self.assertIn("Falta configurar GUILDIT_POSTGRES_DSN", result.content[0].text)
+                self.assertNotIn(str(absent), result.content[0].text)
                 self.assertEqual(len((await client.list_tools()).tools), 2)
 
     def test_semantic_entrypoint_filters_edits_and_deletions_in_same_session(self):
@@ -81,6 +109,7 @@ class ServerTest(TestCase):
 
     async def check_semantic_server(self, executable, directory, root):
         environment = dict(os.environ)
+        environment.pop("VAULT_BACKEND", None)
         environment.update(VAULT_PATH=str(root), VAULT_SEMANTIC="1", PYTHONPATH=str(directory))
         parameters = StdioServerParameters(command=executable, args=[], env=environment)
         async with stdio_client(parameters) as (reader, writer):
